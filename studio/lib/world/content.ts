@@ -15,60 +15,70 @@ export const content = {
   },
   "career": [
     {
+      "id": "engineering-foundations",
       "year": "2013—2017",
       "title": "电子信息工程",
       "place": "郑州轻工业大学",
       "description": "从通信原理、数字信号处理到机器人竞赛与图像算法实验。"
     },
     {
+      "id": "product-iterations",
       "year": "2018—2019",
       "title": "产品经理",
       "place": "盈亚科技 · 杭州",
       "description": "围绕股掌柜 App，推进需求分析、功能设计与产品迭代。"
     },
     {
+      "id": "content-and-growth",
       "year": "2019—2020",
       "title": "信息流广告运营",
       "place": "字节跳动 · 巨量引擎直营中心",
       "description": "服务中小企业客户，探索内容、投放与用户增长。"
     },
     {
+      "id": "enter-hengdian",
       "year": "2020—至今",
       "title": "走进横店",
       "place": "横店影视股份有限公司",
       "description": "从大客户、文旅平台和影院直播，走向数字化、IP 衍生与 AI 应用。"
     },
     {
+      "id": "cinema-partnerships",
       "year": "2020 — 2021",
       "title": "大客户部经理",
       "place": "横店",
       "description": "与 BOSS 直聘、滴滴等异业合作，疫情期间推出创新观影福利。"
     },
     {
+      "id": "tourism-platform-launch",
       "year": "2021 — 2022",
       "title": "横店视频部",
       "place": "横店",
       "description": "负责横店文旅线上平台 0–1 搭建并推动上线；撰写《国外流媒体是否替代影院》战略分析报告。"
     },
     {
+      "id": "cinema-live-broadcast",
       "year": "2022",
       "title": "短视频与直播带货",
       "place": "横店",
       "description": "对接抖音资源，统筹 400+ 直营影院直播项目，单场 GMV 最高 200 万元+；负责内容策划、资源协同与数据复盘。"
     },
     {
+      "id": "digital-transformation-research",
       "year": "2023",
       "title": "数字化转型调研与文旅卡",
       "place": "横店",
       "description": "牵头 / 参与华为、阿里、腾讯、360 等外部走访，形成多份数字化转型方案；同步推进文旅卡，支持董事会 / 高层 PPT、短剧调研、视频剪辑。"
     },
     {
+      "id": "monkey-king-cards",
       "year": "2024 — 2025",
       "title": "玩具门店与 IP 衍生",
       "place": "横店",
       "description": "春节前完成 6 家玩具门店选址、陈列与视频宣传；主导《大圣归来》卡牌项目，从 IP 版权、卡牌设计、量产到 2025 年初在 400+ 影城上架。"
     },
     {
+      "id": "ai-application-exploration",
       "year": "2025 — 至今",
       "title": "AI 应用研究与产品 / 数字化支持",
       "place": "横店",
@@ -241,7 +251,7 @@ export const content = {
       "description": "从模型、Agent、MCP 和 Skills 出发，把生成内容推进到可检查、可交付的结果。",
       "features": [
         "单文件离线 HTML 课件",
-        "20 页交互式幻灯片（ai-course-90min README）",
+        "20 页交互课件 · GitHub 版",
         "讲者备注、全屏、总览、计时与导出快捷键说明"
       ],
       "source": "https://github.com/Liguannan-Alex/ai-course-90min/blob/main/README.md",
@@ -261,14 +271,14 @@ export const content = {
         "四条学习方向",
         "课程事实与证书/费用边界",
         "可跳往官方教学资源",
-        "现有真实产品截图"
+        "按方向选择课程"
       ],
       "source": "https://github.com/Liguannan-Alex/harvard-cs-path/blob/main/README.md",
       "url": "https://liguannan-alex.github.io/harvard-cs-path/",
       "cta": "选择学习路径",
       "image": "/previews/harvard.jpg",
       "repo": "https://github.com/Liguannan-Alex/harvard-cs-path",
-      "attribution": "非 Harvard 官方项目；课程内容与资源归原作者。"
+      "attribution": "非 Harvard 官方项目，课程内容与资源归原作者。"
     },
     {
       "id": "coffee-calendar",
@@ -280,7 +290,7 @@ export const content = {
         "员工与班次管理",
         "同人排班冲突检查",
         "版本冲突保护",
-        "README 说明 D1 共享数据持久化"
+        "共享班表保存"
       ],
       "source": "https://github.com/Liguannan-Alex/coffee-shift-calendar/blob/main/README.md",
       "url": "https://liguannan-alex.github.io/coffee-shift-calendar/",
@@ -315,7 +325,7 @@ export const content = {
       "status": "离线工具 · 题目需口令",
       "description": "以单个 HTML 文件提供练习、错题和收藏，内容在本地解锁、进度保存在浏览器。",
       "features": [
-        "无外部依赖的单文件结构说明",
+        "单文件离线使用",
         "本地加密内容与浏览器口令解锁说明",
         "本地进度、错题、收藏",
         "移动端布局与桌面快捷键说明"
@@ -351,7 +361,7 @@ export const content = {
       "title": "《大圣归来》卡牌 IP 衍生",
       "category": "works",
       "status": "2024 — 2025 · 项目经历",
-      "description": "项目负责：IP 版权沟通、卡牌设计、生产量产、上架协同，全链路推进。",
+      "description": "我负责 IP 版权沟通，推进卡牌设计与量产，协调影城上架。",
       "features": [
         "2025 年初落地 400+ 影城"
       ],
@@ -364,7 +374,7 @@ export const content = {
     },
     {
       "id": "openclaw",
-      "title": "Openclaw AI 落地服务",
+      "title": "OpenClaw AI 落地服务",
       "category": "works",
       "status": "2026-03 · 项目经历",
       "description": "面向个人和团队提供环境部署、工具跑通、一对一安装服务。",

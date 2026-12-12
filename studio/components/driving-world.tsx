@@ -1,94 +1,600 @@
-'use client';
-import {useEffect,useRef,useState} from 'react';
-import {ArrowDown,ArrowLeft,ArrowRight,ArrowUp,ArrowUpRight,BookOpen,Briefcase,Coffee,Compass,Film,Gamepad2,Home,Map,Moon,Radio,RotateCcw,Settings2,Sun,Volume2,VolumeX,X,ChevronLeft,ChevronRight,ExternalLink} from 'lucide-react';
-import {Dialog,DialogContent,DialogDescription,DialogTitle} from '@/components/ui/dialog';
-import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs';
-import {locations,type Input} from '@/lib/world/driving';
-import {content} from '@/lib/world/content';
-import {combineTouchInput} from '@/lib/world/touch-input';
-import {CareerReader} from '@/components/career-reader';
-import {careerEntries,normalizeCareerIndex} from '@/lib/world/career';
-import type{WorldApi,WorldHud}from '@/lib/world/scene';
-const icons={about:Home,works:Film,career:Briefcase,lab:Gamepad2,learn:BookOpen,coffee:Coffee,radar:Radio};
-export function DrivingWorld(){
- const root=useRef<HTMLDivElement>(null),canvas=useRef<HTMLCanvasElement>(null),api=useRef<WorldApi|null>(null);
- const[ready,setReady]=useState(false),[error,setError]=useState(false),[intro,setIntro]=useState(true),[mapOpen,setMapOpen]=useState(false),[panel,setPanel]=useState<string|null>(null),[showcase,setShowcase]=useState<string|null>(null),[projectId,setProjectId]=useState('aigc-portal'),[low,setLow]=useState(false),[night,setNight]=useState(false),[sound,setSound]=useState(false),[visited,setVisited]=useState<string[]>([]);
- const[hud,setHud]=useState<WorldHud>({speed:0,nearby:null,position:{x:0,z:7},labels:[],drivingTo:false});
- const[careerReading,setCareerReading]=useState<number|null>(null);
- const[touchMode,setTouchMode]=useState(false);
- const heldPointers=useRef(new globalThis.Map<number,Partial<Input>>());
- const[touchInput,setTouchInput]=useState<Input>({throttle:0,steer:0,brake:false});
- function publishTouchInput(){const input=combineTouchInput(heldPointers.current.values());setTouchInput(input);api.current?.setInput(input);}
- function clearTouchInput(){heldPointers.current.clear();publishTouchInput();}
- useEffect(()=>{
-  const coarse=matchMedia('(pointer: coarse)'),noHover=matchMedia('(hover: none)');
-  const detect=()=>setTouchMode(coarse.matches||(navigator.maxTouchPoints>0&&noHover.matches));
-  detect();coarse.addEventListener('change',detect);noHover.addEventListener('change',detect);
-  addEventListener('blur',clearTouchInput);document.addEventListener('visibilitychange',clearTouchInput);
-  return()=>{coarse.removeEventListener('change',detect);noHover.removeEventListener('change',detect);removeEventListener('blur',clearTouchInput);document.removeEventListener('visibilitychange',clearTouchInput);};
- },[]);
- useEffect(()=>{clearTouchInput();},[panel,mapOpen,showcase,careerReading,touchMode]);
- const openRef=useRef<(id:string)=>void>(()=>{});
- const remember=(id:string)=>setVisited(v=>{const next=v.includes(id)?v:[...v,id];try{localStorage.setItem('piguannan-discovered',JSON.stringify(next));}catch{}return next;});
- function openCareer(index:number){
-  if(!ready){setPanel('career');return;}
-  const next=normalizeCareerIndex(index);clearTouchInput();setIntro(false);setMapOpen(false);setPanel(null);setShowcase(null);api.current?.setShowcase(null);setCareerReading(next);api.current?.setCareer(next);remember('career');
- }
- openRef.current=id=>{if(id==='career'||/^career:\d+$/.test(id)){openCareer(id==='career'?(hud.careerIndex??0):Number(id.split(':')[1]));return;}setCareerReading(null);api.current?.setCareer(null);setIntro(false);remember(id);if(id==='works'||id==='learn'){const first=content.projects.find(p=>p.category===id)!;setProjectId(first.id);setShowcase(id);setPanel(null);api.current?.setShowcase(id,first.id);}else{setShowcase(null);api.current?.setShowcase(null);setPanel(id);}};
- useEffect(()=>{let live=true;try{const ids=JSON.parse(localStorage.getItem('piguannan-discovered')||'[]');if(Array.isArray(ids))setVisited(ids.filter(id=>locations.some(p=>p.id===id)));}catch{}
-  import('@/lib/world/scene').then(async({createWorld})=>{if(!live||!canvas.current)return;try{const instance=await createWorld(canvas.current,state=>{if(live)setHud(state);},id=>openRef.current(id));if(!live){instance.dispose();return;}api.current=instance;instance.setQuality(false);setReady(true);}catch(e){console.error('World renderer failed',e);setError(true);}}).catch(()=>setError(true));return()=>{live=false;api.current?.dispose();api.current=null;};
- },[]);
- useEffect(()=>{api.current?.setPaused(!!panel||mapOpen||!!showcase||careerReading!==null);},[ready,panel,mapOpen,showcase,careerReading]);
- useEffect(()=>{api.current?.setQuality(low);},[low]);useEffect(()=>{api.current?.setNight(night);},[night]);
- const close=()=>{clearTouchInput();setCareerReading(null);api.current?.setCareer(null);setPanel(null);setShowcase(null);api.current?.setShowcase(null);requestAnimationFrame(()=>canvas.current?.focus());};
- const go=(id:string)=>{clearTouchInput();setCareerReading(null);api.current?.setCareer(null);setMapOpen(false);setIntro(false);setPanel(null);setShowcase(null);api.current?.setShowcase(null);api.current?.setPaused(false);api.current?.goTo(id);canvas.current?.focus();};
- useEffect(()=>{const handler=(e:KeyboardEvent)=>{if((e.target as HTMLElement)?.closest('input,textarea,[contenteditable="true"],[role="dialog"]'))return;if(e.code==='KeyR')clearTouchInput();if(e.code==='KeyM'&&!panel&&!showcase&&careerReading===null&&!e.repeat){e.preventDefault();setMapOpen(v=>!v);}if(careerReading===null&&['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyB'].includes(e.code)){setTouchMode(false);setIntro(false);}if(e.code==='Escape'&&(showcase||careerReading!==null))close();if(e.code==='KeyF'&&!panel&&!mapOpen&&careerReading===null){if(document.fullscreenElement)void document.exitFullscreen();else void root.current?.requestFullscreen().catch(()=>{});}};addEventListener('keydown',handler);return()=>removeEventListener('keydown',handler);},[ready,panel,mapOpen,showcase,careerReading]);
- const nearbyCareer=hud.careerIndex===null||hud.careerIndex===undefined?null:careerEntries[hud.careerIndex];
- const exploring=ready&&!intro&&!showcase&&careerReading===null&&!panel&&!mapOpen;
- const nearby=locations.find(p=>p.id===hud.nearby),active=locations.find(p=>p.id===panel);const project=content.projects.find(p=>p.id===projectId)!;
- const exhibition=content.projects.filter(p=>p.category===showcase),index=exhibition.findIndex(p=>p.id===projectId);
- function selectProject(id:string){setProjectId(id);if(showcase)api.current?.setShowcase(showcase,id);}
- function pad(input:Partial<Input>){
-  const release=(e:React.PointerEvent<HTMLButtonElement>)=>{heldPointers.current.delete(e.pointerId);publishTouchInput();};
-  return{
-   onPointerDown:(e:React.PointerEvent<HTMLButtonElement>)=>{if(e.button!==0)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);heldPointers.current.set(e.pointerId,input);publishTouchInput();},
-   onPointerUp:release,onPointerCancel:release,onLostPointerCapture:release,
-   onContextMenu:(e:React.MouseEvent)=>e.preventDefault(),
-  };
- }
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  Map,
+  Moon,
+  RotateCcw,
+  Settings2,
+  Sun,
+  Volume2,
+  VolumeX,
+  X,
+  Navigation,
+  Film,
+} from "lucide-react";
+import { locations, type Input } from "@/lib/world/driving";
+import { content } from "@/lib/world/content";
+import { combineTouchInput } from "@/lib/world/touch-input";
+import { CareerReader } from "@/components/career-reader";
+import { careerEntries } from "@/lib/world/career";
+import {
+  destination,
+  direction,
+  roadTo,
+  featureStories,
+  gates,
+  place,
+  projectAt,
+  projectRoute,
+  resumeTitle,
+  stationAt,
+  storyAt,
+  storyRoute,
+  type Station,
+  type Route,
+} from "@/lib/world/guide";
+import type { WorldApi, WorldHud } from "@/lib/world/scene";
+import { StudioMap } from "./studio-map";
+import { Screening, Collection, type LabMark } from "./studio-readers";
+import { useTour } from "./use-tour";
 
- const openDetail=(id:string)=>{setProjectId(id);setPanel('project');};
- function cards(category:string){return<div className="studio-projects">{content.projects.filter(p=>p.category===category).map(p=><button key={p.id} onClick={()=>openDetail(p.id)}>{p.image&&<img src={p.image} alt={`${p.title}实际页面`} loading="lazy"/>}<div><small>{p.status}</small><strong>{p.title}</strong><p>{p.description}</p><span>查看项目 <ArrowUpRight size={15}/></span></div></button>)}</div>;}
- return<div ref={root} data-input-mode={touchMode?'touch':'keyboard'} onPointerDownCapture={e=>{if(e.pointerType==='touch')setTouchMode(true);}} className={`driving-world studio-world ${touchMode?'is-touch':'is-keyboard'} ${night?'is-night':''} ${intro&&ready?'is-intro':''} ${showcase?'is-viewing':''} ${careerReading!==null?'is-career-reading':''}`}>
-  <canvas className="world-canvas" ref={canvas} tabIndex={0} aria-label={touchMode?"冠南的片场。用屏幕方向按钮驾驶，可双指同时前进和转向。按停刹车，点地点查看内容，拖动画面调整视角。":"冠南的片场。WASD或方向键驾驶，空格跳跃，B刹车，E或回车进入附近地点，R复位，M地图。拖动平移视角，滚轮缩放。"}/>
-  <header className="drive-header"><a href="#" className="drive-brand" onClick={e=>{e.preventDefault();close();api.current?.reset();}}><span>π</span><div>冠南的片场<small>FILM · PRODUCT · AI</small></div></a><div className="drive-toolbar"><button className="map-toggle" onClick={()=>{if(careerReading!==null)close();setMapOpen(true);}} aria-label="打开探索地图"><Map size={18}/><span>地图</span>{!touchMode&&<kbd>M</kbd>}</button><button aria-label={sound?'关闭声音':'开启声音'} title={sound?'关闭声音':'开启声音'} onClick={()=>{api.current?.setSound(!sound);setSound(v=>!v);}}>{sound?<Volume2 size={18}/>:<VolumeX size={18}/>}</button><button aria-label={night?'切换白天':'切换夜晚'} onClick={()=>setNight(v=>!v)}>{night?<Sun size={18}/>:<Moon size={18}/>}</button><button aria-label={low?'开启精细画质':'开启流畅画质'} aria-pressed={low} onClick={()=>setLow(v=>!v)}><Settings2 size={18}/></button><button aria-label="回到起点" onClick={()=>{close();api.current?.reset();}}><RotateCcw size={18}/></button></div></header>
-  {!ready&&!error&&<div className="world-loading"><Compass size={30}/><strong>片场正在准备</strong><span>布光、搭景，让想法有处落地。</span></div>}
-  {error&&<div className="world-loading error"><strong>可以先从内容地图开始</strong><p>当前浏览器暂时无法呈现 3D 场景。</p><button onClick={()=>setMapOpen(true)}>打开内容地图 <ArrowRight size={17}/></button></div>}
-  {exploring&&<div className="place-labels">{hud.labels.filter(p=>p.visible&&!(p.id==='career'&&nearbyCareer)).map(point=>{const place=locations.find(p=>p.id===point.id)!;return<button key={place.id} className={`place-label studio-pin ${hud.nearby===place.id?'is-near':''}`} style={{left:point.x,top:point.y}} onClick={()=>openRef.current(place.id)} aria-label={`查看${place.name}`}><i className="pin-diamond"/><span>{place.name}</span>{!touchMode&&<kbd>↵</kbd>}</button>;})}</div>}
-  {intro&&ready&&<aside className="studio-intro"><span className="drive-eyebrow">WELCOME TO MY LITTLE SET</span><h1>你好，我是冠南。</h1><p>从产品、影院到 AI。<br/>来看看我的履历、作品和开源实验。</p><button id="start-world" onClick={()=>{setIntro(false);canvas.current?.focus();}}>进入片场 <ArrowRight size={18}/></button><small>{touchMode?"按住屏幕方向键驾驶 · 双指前进转弯":"WASD / 方向键驾驶 · M 打开地图"}</small></aside>}
-  {!intro&&!showcase&&careerReading===null&&<>{!touchMode&&<div className="studio-instructions"><kbd>WASD / ↑↓←→</kbd> 驾驶 <span>·</span><kbd>SPACE</kbd> 跳跃 <span>·</span><kbd>B</kbd> 刹车</div>}<div className="studio-progress"><span>{visited.length} / {locations.length}</span> 片场足迹</div></>}
-  {nearby&&exploring&&!nearbyCareer&&<button className="enter-place" onClick={()=>openRef.current(nearby.id)}><span className="enter-key">{touchMode?"查看":"↵"}</span><span><small>走近一个故事</small><strong>{nearby.name}</strong></span><ArrowUpRight size={20}/></button>}
-  {touchMode&&exploring&&<div className="touch-drive" role="group" aria-label="触屏驾驶控制">
-   <button aria-label="前进" aria-pressed={touchInput.throttle>0} className="touch-up" {...pad({throttle:1})}><ArrowUp/></button>
-   <button aria-label="左转" aria-pressed={touchInput.steer<0} className="touch-left" {...pad({steer:-1})}><ArrowLeft/></button>
-   <button aria-label="倒车" aria-pressed={touchInput.throttle<0} className="touch-down" {...pad({throttle:-1})}><ArrowDown/></button>
-   <button aria-label="右转" aria-pressed={touchInput.steer>0} className="touch-right" {...pad({steer:1})}><ArrowRight/></button>
-   <button aria-label="刹车" aria-pressed={touchInput.brake} className="touch-brake" {...pad({brake:true})}>停</button>
-   <small className="touch-drive-hint">按住驾驶 · 双指转弯</small>
-  </div>}
-  {exploring&&<div className="career-markers">{hud.careerLabels?.filter(point=>point.visible).map(point=><button key={point.index} className={`career-year-marker ${point.index===hud.careerIndex?'is-near':''}`} style={{left:point.x,top:point.y}} onClick={()=>openCareer(point.index)} aria-label={`阅读${careerEntries[point.index].year}：${careerEntries[point.index].title}`}><span>{String(point.index+1).padStart(2,'0')}</span>{careerEntries[point.index].year.replace(/\s/g,'')}</button>)}</div>}
-  {exploring&&nearbyCareer&&<aside className="career-peek" aria-label="附近的履历摘要" aria-live="polite"><span className="career-peek-period">{nearbyCareer.year} · {nearbyCareer.role}</span><h2>{nearbyCareer.headline}</h2><p>{nearbyCareer.result}</p><button onClick={()=>openCareer(nearbyCareer.index)}>打开这一段 <ArrowUpRight size={17}/></button></aside>}
-  <CareerReader container={root.current} index={careerReading} onSelect={openCareer} onClose={close} onMap={()=>{close();setMapOpen(true);}}/>
-  {showcase&&<section className="showcase-ui" aria-label="场景内的作品阅读"><button className="showcase-exit" onClick={close}><X size={17}/> 回到片场</button><div className="showcase-detail"><small>{project.status}</small><h2>{project.title}</h2><p>{project.description}</p><ul>{project.features.map(f=><li key={f}>{f}</li>)}</ul>{project.attribution&&<p className="project-credit">{project.attribution}</p>}<div className="project-links">{project.url&&<a href={project.url} target="_blank" rel="noreferrer">{project.cta} <ArrowUpRight size={16}/></a>}{project.repo&&<a href={project.repo} target="_blank" rel="noreferrer">源代码 <ExternalLink size={14}/></a>}</div><div className="showcase-nav"><button aria-label="上一项作品" onClick={()=>selectProject(exhibition[(index-1+exhibition.length)%exhibition.length].id)}><ChevronLeft/></button><span>{index+1} / {exhibition.length}</span><button aria-label="下一项作品" onClick={()=>selectProject(exhibition[(index+1)%exhibition.length].id)}><ChevronRight/></button></div>{showcase==='learn'&&<details className="teaching-shelf"><summary>全部课程与学习资料</summary>{content.teaching.map(t=><a key={t.id} href={t.href} target="_blank" rel="noreferrer"><strong>{t.title}</strong>{'attribution' in t&&<small>{t.attribution}</small>}</a>)}</details>}</div></section>}
-  <Dialog open={mapOpen} onOpenChange={setMapOpen}><DialogContent container={root.current} className="world-dialog studio-map-dialog" showCloseButton={false}><div className="world-dialog-top"><span>PI GUANNAN / EXPLORE</span><button aria-label="关闭地图" onClick={()=>setMapOpen(false)}><X size={21}/></button></div><DialogTitle className="world-dialog-title">这里，每一站都有来处。</DialogTitle><DialogDescription className="world-dialog-description">履历、项目、开源实验与日常生活。你可以到现场，也可以直接阅读。</DialogDescription><div className="studio-map-grid"><div className="studio-map-art"><svg viewBox="-42 -42 84 84" aria-hidden="true"><rect x="-42" y="-42" width="84" height="84" rx="7" fill="#75989d"/><path d="M-36 -31L-20 -38L0 -36L21 -37L35 -23L37 -1L34 22L20 36L-3 37L-28 32L-37 13L-39 -10Z" fill="#d8bc8c"/><path d="M0 7L-17 -10L16 -13L28 4L14 25L-12 25L0 7L28 4M0 7H-25" fill="none" stroke="#f1dfb5" strokeWidth="2.4"/>{locations.map((p,i)=><g key={p.id}><circle cx={p.x} cy={p.z} r="3" fill={p.color}/><text x={p.x} y={p.z+1.1} textAnchor="middle" fontSize="3" fill="white">{i+1}</text></g>)}<circle cx={hud.position.x} cy={hud.position.z} r="1.3" fill="#355d73" stroke="white" strokeWidth=".5"/></svg></div><div className="destination-list">{locations.map((p,i)=>{const Icon=icons[p.id];return<div key={p.id}><span className="destination-icon" style={{background:p.color}}><Icon size={23}/></span><div><small>0{i+1} / {p.label}</small><strong>{p.name}</strong></div><div className="destination-actions"><button disabled={!ready} onClick={()=>go(p.id)}>到现场</button><button onClick={()=>{setMapOpen(false);if(!ready&&(p.id==='works'||p.id==='learn'))setPanel(p.id);else openRef.current(p.id);}}>直接阅读 <ArrowUpRight size={13}/></button></div></div>;})}</div></div></DialogContent></Dialog>
-  <Dialog open={!!panel} onOpenChange={open=>{if(!open)close();}}><DialogContent container={root.current} className="world-dialog content-dialog" showCloseButton={false}><div className="world-dialog-top"><span>{panel==='project'?'PROJECT FILE':active?.label}</span><button aria-label="关闭内容，继续探索" onClick={close}><X size={21}/></button></div><DialogTitle className="world-dialog-title">{panel==='project'?project.title:active?.name}</DialogTitle><DialogDescription className="world-dialog-description">{panel==='about'?content.identity.philosophy:panel==='career'?'从电子信息工程，到产品、增长、影视与 AI。':panel==='lab'?'代码是实验留下的另一种记录。':panel==='radar'?'把线索、原文和核验状态放在一起。':panel==='coffee'?'生活里的小问题，也值得认真做一个工具。':panel==='project'?project.status:''}</DialogDescription>
-   {panel==='about'&&<div className="place-content profile-content"><img src="/world/avatar.png" alt="冠南原站的蓝白围巾数字形象"/><h3>李冠南 <small>LI GUANNAN</small></h3><p>{content.identity.headline}</p><p>产品经理 · 生成式 AI 应用 · 影视数字化<br/>浙江 · 横店</p><div className="world-chips">{content.skills.slice(0,5).map(s=><span key={s.id}>{s.title}</span>)}</div><details className="skill-details"><summary>能力与工具</summary>{content.skills.map(s=><div key={s.id}><strong>{s.title}</strong><p>{s.items.join(' · ')}</p></div>)}</details><div className="profile-links"><a href="https://github.com/Liguannan-Alex" target="_blank" rel="noreferrer">GitHub ↗</a><a href="mailto:liguannan793304900@gmail.com">Email ↗</a><a href="https://piguannan.com/classic/" target="_blank" rel="noreferrer">经典主页 ↗</a></div><div className="wechat-card"><img src="/world/wechat-qr.png" alt="公众号 π·冠南 二维码"/><p>公众号「π·冠南」<small>AI · 认知 · 影视</small></p></div><details className="world-credits"><summary>关于这个世界与开源致谢</summary><p>内容与空间围绕冠南的公开履历和项目制作。车辆模型与树叶纹理来自 Bruno Simon 的 MIT 开源作品；底层使用 Three.js 与 Rapier。</p><a href="/world/BRUNO-MIT-LICENSE.txt" target="_blank" rel="noreferrer">查看资源许可 ↗</a></details></div>}
-   {panel==='career'&&<div className="career-list">{content.career.map((c,i)=><article key={i}><time>{c.year}</time><div><h3>{c.title}</h3><small>{c.place}</small><p>{c.description}</p></div></article>)}</div>}
-   {panel==='lab'&&<Tabs defaultValue="projects"><TabsList className="studio-tabs"><TabsTrigger value="projects">游戏与实验</TabsTrigger><TabsTrigger value="repositories">全部仓库 · {content.repositories.length}</TabsTrigger></TabsList><TabsContent value="projects">{cards('lab')}</TabsContent><TabsContent value="repositories"><div className="repo-list">{content.repositories.map(r=><a key={r.name} href={r.url} target="_blank" rel="noreferrer"><strong>{r.name==='-'?'既要又要还要':r.name}<ArrowUpRight size={15}/></strong><p>{r.description}</p><small>{r.language} · 更新于 {r.updated}</small></a>)}</div></TabsContent></Tabs>}
-   {(panel==='radar'||panel==='coffee'||panel==='works'||panel==='learn')&&cards(panel)}
-   {panel==='learn'&&<div className="teaching-links">{content.teaching.map(t=><a key={t.id} href={t.href} target="_blank" rel="noreferrer">{t.title}<ArrowUpRight size={15}/></a>)}</div>}
-   {panel==='project'&&<div className="place-content project-file">{project.image&&<img src={project.image} alt={`${project.title}实际页面`}/>}<p>{project.description}</p><ul>{project.features.map(f=><li key={f}>{f}</li>)}</ul>{project.attribution&&<p className="project-credit">{project.attribution}</p>}<div className="project-links">{project.url&&<a href={project.url} target="_blank" rel="noreferrer">{project.cta}<ArrowUpRight size={16}/></a>}{project.repo&&<a href={project.repo} target="_blank" rel="noreferrer">查看源代码<ArrowUpRight size={16}/></a>}</div></div>}
-   <button className="back-to-world" onClick={close}>继续逛逛 <ArrowRight size={16}/></button>
-  </DialogContent></Dialog>
- </div>;
+const driverKeys = [
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Space",
+  "KeyB",
+];
+export function DrivingWorld() {
+  const root = useRef<HTMLDivElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null),
+    api = useRef<WorldApi | null>(null);
+  const [ready, setReady] = useState(false),
+    [error, setError] = useState(false),
+    [low, setLow] = useState(false),
+    [night, setNight] = useState(false),
+    [sound, setSound] = useState(false);
+  const [guide, setGuide] = useState<Station | null>(null);
+  const [hud, setHud] = useState<WorldHud>({
+    speed: 0,
+    nearby: null,
+    position: { x: 0, z: 7 },
+    labels: [],
+    drivingTo: false,
+  });
+  const [touchMode, setTouchMode] = useState(false);
+  const { route, parent, open, close, drive, intro, visited, recent } = useTour();
+  const project = projectAt(route),
+    story = storyAt(route);
+  const linked = story && content.projects.find((p) => featureStories[p.id] === story.id);
+  const stage =
+    project && (project.category === "works" || project.category === "learn") ? project : null;
+  const mapMark = useRef<{ id: Station; scroll: number }>({ id: "works", scroll: 0 });
+  const labMark = useRef<LabMark>({ tab: "projects", scroll: 0 });
+  const back =
+    parent === "map"
+      ? "返回地图"
+      : parent === "lab"
+        ? "返回游戏厅"
+        : storyAt(parent)
+          ? "返回履历"
+          : projectAt(parent)
+            ? "返回作品"
+            : !ready
+              ? "返回首页"
+              : "回到片场";
+  const exploring = ready && !intro && !route;
+  const held = useRef(new globalThis.Map<number, Partial<Input>>());
+  const [touch, setTouch] = useState<Input>({ throttle: 0, steer: 0, brake: false });
+  function publish() {
+    const value = combineTouchInput(held.current.values());
+    setTouch(value);
+    api.current?.setInput(value);
+  }
+  function clear() {
+    held.current.clear();
+    publish();
+  }
+  const interaction = useRef<(s: string) => void>(() => {});
+  function go(id: Station, guideOnly = false) {
+    if (!ready) return;
+    clear();
+    drive();
+    setGuide(guideOnly ? id : null);
+    if (!guideOnly) api.current?.goTo(id);
+  }
+  function reset() {
+    clear();
+    setGuide(null);
+    api.current?.reset();
+    if (route) drive();
+  }
+  function openStation(id: Station) {
+    open(
+      id === "career" && hud.careerIndex != null
+        ? storyRoute(hud.careerIndex)
+        : destination(id, recent),
+    );
+  }
+  interaction.current = (id) => {
+    if (route || intro) return;
+    if (id.startsWith("career:")) open(storyRoute(Number(id.slice(7))));
+    else if (projectAt(id)) open(id as Route);
+    else if (stationAt(id)) openStation(id as Station);
+  };
+  useEffect(() => {
+    const coarse = matchMedia("(pointer: coarse)"),
+      noHover = matchMedia("(hover: none)");
+    const detect = () =>
+      setTouchMode(coarse.matches || (navigator.maxTouchPoints > 0 && noHover.matches));
+    detect();
+    coarse.addEventListener("change", detect);
+    noHover.addEventListener("change", detect);
+    addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      coarse.removeEventListener("change", detect);
+      noHover.removeEventListener("change", detect);
+      removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
+    };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    const el = canvas.current!;
+    function lost(e: Event) {
+      e.preventDefault();
+      if (!live) return;
+      api.current?.dispose();
+      api.current = null;
+      setReady(false);
+      setError(true);
+      setSound(false);
+    }
+    el.addEventListener("webglcontextlost", lost);
+    import("@/lib/world/scene")
+      .then(async ({ createWorld }) => {
+        if (!live) return;
+        let preferLow = false;
+        try {
+          preferLow = localStorage.getItem("pi-quality") === "low";
+        } catch {}
+        const world = await createWorld(
+          el,
+          (s) => {
+            if (live) setHud(s);
+          },
+          (id) => interaction.current(id),
+          preferLow,
+        );
+        if (!live) {
+          world.dispose();
+          return;
+        }
+        api.current = world;
+        setReady(true);
+        setLow(preferLow);
+      })
+      .catch(() => {
+        if (live) setError(true);
+      });
+    return () => {
+      live = false;
+      el.removeEventListener("webglcontextlost", lost);
+      api.current?.dispose();
+      api.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    clear();
+  }, [route, touchMode]);
+  useEffect(() => {
+    const world = api.current;
+    if (!ready || !world) return;
+    world.setIntro(intro);
+    world.setPaused(Boolean(route));
+    world.setShowcase(stage?.category ?? null, stage?.id);
+    world.setCareer(story?.index ?? null);
+    if (!route && !intro)
+      requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
+  }, [ready, route, stage, story, intro]);
+  useEffect(() => {
+    api.current?.setQuality(low);
+  }, [low, ready]);
+  useEffect(() => {
+    api.current?.setNight(night);
+  }, [night, ready]);
+  useEffect(() => {
+    if (guide && exploring && hud.nearby === guide) setGuide(null);
+  }, [guide, exploring, hud.nearby]);
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]')
+      )
+        return;
+      if (e.code === "KeyM" && !e.repeat && (!route || route === "map")) {
+        e.preventDefault();
+        if (route) close();
+        else open("map");
+        return;
+      }
+      if (route) return;
+      if ((e.target as HTMLElement)?.closest("button,a") && ["Space", "Enter"].includes(e.code))
+        return;
+      if (e.code === "KeyR") reset();
+      if (e.code === "Escape") setGuide(null);
+      if (driverKeys.includes(e.code)) {
+        setTouchMode(false);
+        if (ready && intro) drive();
+      }
+      if (e.code === "KeyF" && !e.repeat) {
+        if (document.fullscreenElement) void document.exitFullscreen();
+        else void root.current?.requestFullscreen?.().catch(() => {});
+      }
+    };
+    addEventListener("keydown", handler);
+    return () => removeEventListener("keydown", handler);
+  }, [intro, route, ready, drive, close, open]);
+  function pad(input: Partial<Input>) {
+    function release(e: React.PointerEvent<HTMLButtonElement>) {
+      held.current.delete(e.pointerId);
+      publish();
+    }
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        held.current.set(e.pointerId, input);
+        publish();
+      },
+      onPointerUp: release,
+      onPointerCancel: release,
+      onLostPointerCapture: release,
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    };
+  }
+  const nearby = locations.find((p) => p.id === hud.nearby);
+  const career = hud.careerIndex == null ? null : careerEntries[hud.careerIndex];
+  const directionHint = guide ? direction(roadTo(hud.position, guide)) : null;
+  useEffect(() => {
+    api.current?.guide(exploring ? guide : null);
+  }, [exploring, guide]);
+  const props = { container: root.current, open, close, drive, back, ready };
+  const pins = hud.labels.filter((p) => p.visible && !(p.id === "career" && career));
+  const idle = exploring && hud.speed < 10;
+  return (
+    <div
+      ref={root}
+      data-input-mode={touchMode ? "touch" : "keyboard"}
+      onPointerDownCapture={(e) => {
+        if (e.pointerType === "touch") setTouchMode(true);
+      }}
+      className={[
+        "driving-world studio-world",
+        touchMode ? "is-touch" : "is-keyboard",
+        night ? "is-night" : "",
+        intro || (!ready && !route) ? "is-intro" : "",
+        stage ? "is-viewing" : "",
+        story ? "is-career-reading" : "",
+        ready ? "ready" : "",
+      ].join(" ")}
+    >
+      <div className="world-frame">
+        {!ready && !route && (
+          <img
+            className="world-poster"
+            alt="冠南的片场入口"
+            fetchPriority="high"
+            width="820"
+            height="820"
+            src="/world/arrival.webp"
+          />
+        )}
+        <canvas
+          ref={canvas}
+          className="world-canvas"
+          tabIndex={exploring ? 0 : -1}
+          aria-label={
+            touchMode
+              ? "按住方向键驾驶，双指前进与转向。点场景物件阅读，拖动画面调整视角。"
+              : "WASD 或方向键驾驶，空格跳跃，B 刹车，E 或回车查看，R 复位，M 地图。拖动平移，滚轮缩放。"
+          }
+        />
+        {!ready && !route && (
+          <div className="world-loading" role="status">
+            <Film size={16} />
+            <strong>{error ? "从内容地图开始" : "片场正在准备"}</strong>
+            <small>{error ? "当前设备暂时无法显示 3D 场景" : "正在布光和搭景"}</small>
+          </div>
+        )}
+      </div>
+      {!route && (
+        <header className="drive-header">
+          <button
+            type="button"
+            className="drive-brand"
+            onClick={reset}
+            aria-label="冠南的片场，回到起点"
+          >
+            <span>π</span>
+            <div>
+              冠南的片场<small>FILM · PRODUCT · AI</small>
+            </div>
+          </button>
+          <div className="drive-toolbar">
+            <button className="map-toggle" aria-label="打开探索地图" onClick={() => open("map")}>
+              <Map size={18} />
+              地图{!touchMode && <kbd>M</kbd>}
+            </button>
+            <button
+              disabled={!ready}
+              aria-label={sound ? "关闭声音" : "开启声音"}
+              title={sound ? "关闭声音" : "开启声音"}
+              onClick={() => {
+                api.current?.setSound(!sound);
+                setSound(!sound);
+              }}
+            >
+              {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+            </button>
+            <button
+              aria-label={night ? "切换白天" : "切换夜晚"}
+              title={night ? "切换白天" : "切换夜晚"}
+              onClick={() => setNight(!night)}
+            >
+              {night ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button
+              disabled={!ready}
+              aria-label={low ? "开启精细画质" : "开启流畅画质"}
+              title={low ? "开启精细画质" : "开启流畅画质"}
+              aria-pressed={low}
+              onClick={() => {
+                try {
+                  localStorage.setItem("pi-quality", !low ? "low" : "high");
+                } catch {}
+                setLow(!low);
+              }}
+            >
+              <Settings2 size={18} />
+            </button>
+            <button aria-label="回到起点" title="回到起点" disabled={!ready} onClick={reset}>
+              <RotateCcw size={18} />
+            </button>
+          </div>
+        </header>
+      )}
+      {!route && (intro || !ready) && (
+        <aside className="studio-intro">
+          <span className="drive-eyebrow">WELCOME TO MY LITTLE SET</span>
+          <h1>你好，我是冠南。</h1>
+          <p>
+            我在横店做产品。
+            <br />
+            从影院直播、卡牌上架，到影视 AI 工具。
+          </p>
+          <div className="intro-actions">
+            {ready && (
+              <button id="start-world" onClick={drive}>
+                进入片场 <ArrowRight size={18} />
+              </button>
+            )}
+            <button className="browse" onClick={() => open("map")}>
+              <Map size={17} />
+              {ready ? "直接看内容" : "打开内容地图"}
+            </button>
+          </div>
+          <small>
+            {ready
+              ? touchMode
+                ? "按住方向键驾驶，也可以直接点场景里的物件。"
+                : "WASD / 方向键驾驶　·　M 打开地图"
+              : "作品和履历都可以直接阅读。"}
+          </small>
+          <div className="intro-direct">
+            <button onClick={() => open("project/aigc-portal")}>
+              影视 AI 工作台 <ArrowUpRight size={14} />
+            </button>
+            <button onClick={() => open("about")}>
+              联系我 <ArrowUpRight size={14} />
+            </button>
+          </div>
+        </aside>
+      )}
+      {exploring && (
+        <>
+          <div className="place-labels">
+            {pins.map((p) => {
+              const id = p.id as Station,
+                near = nearby?.id === id;
+              return (
+                <button
+                  key={id}
+                  className={"studio-pin " + (near ? "is-near" : "")}
+                  style={{ left: p.x, top: p.y }}
+                  aria-label={"查看" + place(id).name}
+                  onClick={() => openStation(id)}
+                >
+                  <i />
+                  <span>{id === "about" ? "认识我 · 联系" : place(id).name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {guide && directionHint && (
+            <div className="guidance">
+              <Navigation
+                style={{ transform: "rotate(" + (directionHint.degrees - 45) + "deg)" }}
+                size={20}
+              />
+              {place(guide).name}
+              <small>{directionHint.distance} m</small>
+              <button aria-label="取消指路" onClick={() => setGuide(null)}>
+                <X size={17} />
+              </button>
+            </div>
+          )}
+          {!touchMode && (
+            <div className="studio-instructions">
+              <kbd>WASD / ↑↓←→</kbd> 驾驶　<kbd>SPACE</kbd> 跳跃　<kbd>B</kbd> 刹车
+            </div>
+          )}
+          <button
+            className="studio-progress"
+            onClick={() => open("map")}
+            aria-label="打开地图查看足迹"
+          >
+            <span>
+              {visited.length} / {locations.length}
+            </span>{" "}
+            片场足迹
+          </button>
+          {nearby && idle && !career && (!guide || guide === nearby.id) && (
+            <button className="enter-place" onClick={() => openStation(nearby.id)}>
+              <span className="enter-key">{touchMode ? "查看" : "↵"}</span>
+              <span>
+                <small>
+                  {resumeTitle(recent[nearby.id]) && nearby.id !== "lab"
+                    ? "上次读到 · " + resumeTitle(recent[nearby.id])
+                    : gates[nearby.id].summary}
+                </small>
+                <strong>{gates[nearby.id].title}</strong>
+              </span>
+              <ArrowUpRight size={18} />
+            </button>
+          )}
+          {touchMode && (
+            <div className="touch-drive" role="group" aria-label="触屏驾驶控制">
+              <button
+                aria-label="前进"
+                aria-pressed={touch.throttle > 0}
+                className="touch-up"
+                {...pad({ throttle: 1 })}
+              >
+                <ArrowUp />
+              </button>
+              <button
+                aria-label="左转"
+                aria-pressed={touch.steer < 0}
+                className="touch-left"
+                {...pad({ steer: -1 })}
+              >
+                <ArrowLeft />
+              </button>
+              <button
+                aria-label="倒车"
+                aria-pressed={touch.throttle < 0}
+                className="touch-down"
+                {...pad({ throttle: -1 })}
+              >
+                <ArrowDown />
+              </button>
+              <button
+                aria-label="右转"
+                aria-pressed={touch.steer > 0}
+                className="touch-right"
+                {...pad({ steer: 1 })}
+              >
+                <ArrowRight />
+              </button>
+              <button
+                aria-label="刹车"
+                aria-pressed={touch.brake}
+                className="touch-brake"
+                {...pad({ brake: true })}
+              >
+                停
+              </button>
+            </div>
+          )}
+          <div className="career-markers">
+            {hud.careerLabels
+              ?.filter((p) => p.visible)
+              .map((p) => (
+                <button
+                  key={p.index}
+                  className={"career-year-marker " + (p.index === hud.careerIndex ? "is-near" : "")}
+                  style={{ left: p.x, top: p.y }}
+                  onClick={() => open(storyRoute(p.index))}
+                  aria-label={
+                    "阅读" + careerEntries[p.index].year + " " + careerEntries[p.index].title
+                  }
+                >
+                  {careerEntries[p.index].year.replace(/\s/g, "")}
+                </button>
+              ))}
+          </div>
+          {career && idle && (
+            <aside className="career-peek" aria-label="附近的履历摘要" aria-live="polite">
+              <span className="career-peek-period">
+                {career.year} · {career.role}
+              </span>
+              <h2>{career.headline}</h2>
+              <p>{career.result}</p>
+              <button onClick={() => open(storyRoute(career.index))}>
+                打开这一段 <ArrowUpRight size={17} />
+              </button>
+            </aside>
+          )}
+        </>
+      )}
+      {route === "map" && (
+        <StudioMap
+          container={root.current}
+          position={hud.position}
+          visited={visited}
+          recent={recent}
+          ready={ready}
+          read={open}
+          go={go}
+          close={close}
+          bookmark={mapMark}
+        />
+      )}
+      {story && (
+        <>
+          <CareerReader
+            container={root.current}
+            index={story.index}
+            onSelect={(n) => open(storyRoute(n), true)}
+            onClose={close}
+            onMap={() => (parent === "map" ? close() : open("map"))}
+            onDrive={drive}
+            ready={ready}
+            back={back}
+            related={linked?.title}
+            showProject={() => {
+              if (!linked) return;
+              if (parent === projectRoute(linked)) close();
+              else open(projectRoute(linked));
+            }}
+          />
+          {!ready && (
+            <div className="flat-poster">
+              <strong>{story.year}</strong>
+            </div>
+          )}
+        </>
+      )}
+      {stage && <Screening {...props} project={stage} parent={parent} />}
+      {route && route !== "map" && !stage && !story && (
+        <Collection key={route} {...props} route={route} project={project} mark={labMark} />
+      )}
+    </div>
+  );
 }

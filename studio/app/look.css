@@ -1,0 +1,108 @@
+.studio-map-art .map-plate {
+  container-type: inline-size;
+  box-shadow:
+    inset 0 1px 5px #193e4a40,
+    0 2px 5px #293e3d30;
+  isolation: isolate;
+}
+.studio-map-art .lot-illustration {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.studio-map-art .map-pin,
+.studio-map-art .map-pin:is(:hover, :focus-visible) {
+  display: flex;
+  min-width: 0;
+  width: max-content;
+  min-height: 0;
+  height: clamp(20px, 6cqw, 28px);
+  padding: 2px 7px 2px 3px;
+  gap: 3px;
+  background: #fff4d6;
+  color: #173e43;
+  border: 1px solid #81563899;
+  border-radius: 7px;
+  box-shadow: 1px 3px 0 #43332b42;
+  z-index: 2;
+}
+.studio-map-art .map-pin:nth-of-type(1) {
+  transform: translate(-66%, -65%);
+}
+.studio-map-art .map-pin strong,
+.studio-map-art .map-pin:hover strong,
+.studio-map-art .map-pin[aria-pressed="true"] strong {
+  background: #27524f;
+  color: #fff1c6;
+  display: grid;
+  place-items: center;
+  box-shadow: none;
+  transform: none;
+  font-size: clamp(9px, 2.9cqw, 12px);
+  width: clamp(14px, 4.6cqw, 19px);
+  height: clamp(14px, 4.6cqw, 19px);
+}
+.studio-map-art .map-pin span {
+  position: static;
+  color: inherit;
+  text-shadow: none;
+  font-size: clamp(10px, 3.04cqw, 13px);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.studio-map-art .map-pin::before {
+  content: "";
+  position: absolute;
+  inset: -10px -1px;
+}
+.studio-map-art .map-pin:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: #fff3cd;
+  background: #a44123;
+  border-color: #fff7cb;
+  z-index: 3;
+}
+.studio-map-art .map-pin[aria-pressed="true"] strong {
+  background: #ffe3a7;
+  color: #84321b;
+}
+.studio-map-art .map-current {
+  z-index: 4;
+  width: 11px;
+  height: 11px;
+  border-color: white;
+  background: #0076ab;
+  box-shadow: 0 0 0 3px #01415855;
+}
+.building {
+  transition: transform 0.22s ease;
+  filter: drop-shadow(3px 5px 1px #20403330);
+}
+.building.lit {
+  transform: translateY(-6px) scale(1.09);
+  filter: drop-shadow(0 0 5px #ffde7c);
+}
+@media (max-height: 580px) and (min-width: 540px) {
+  .studio-map-art .map-pin {
+    gap: 2px;
+    padding: 2px 4px 2px 2px;
+    border-radius: 5px;
+  }
+}
+
+/* A portrait is a reading target. Keep the label off the actor's face on touch phones. */
+@media (max-width: 760px) and (min-height: 521px) {
+  .studio-world.is-touch .enter-place {
+    top: auto;
+    bottom: calc(171px + var(--bottom));
+  }
+}
+@media (max-width: 760px) and (min-height: 521px) and (max-height: 625px) {
+  .studio-world.is-touch .enter-place {
+    bottom: calc(162px + var(--bottom));
+    padding-block: 5px;
+  }
+  .studio-world.is-touch .enter-place small {
+    display: none;
+  }
+}

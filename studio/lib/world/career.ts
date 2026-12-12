@@ -2,8 +2,9 @@ import { content } from './content.ts';
 import { careerStories } from './career-content.ts';
 import type { Point } from './driving';
 
+const stories = new Map(careerStories.map(story => [story.id, story]));
 export const careerEntries = content.career.map((entry, index) => ({
-  ...entry, ...careerStories[index], index, x: 3 + index * 2.8, z: -18.5,
+  ...entry, ...stories.get(entry.id)!, index, x: 3 + index * 2.8, z: -18.5,
 }));
 export function normalizeCareerIndex(index: number): number {
   if (!Number.isFinite(index)) return 0;
