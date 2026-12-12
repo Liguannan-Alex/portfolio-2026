@@ -231,7 +231,7 @@ function Profile() {
         />
         <div>
           <h3>李冠南</h3>
-          <p>产品经理 · 浙江横店</p>
+          <p>{content.identity.roles[0]} · 浙江横店</p>
           <p>从产品、影院到生成式 AI 应用。</p>
         </div>
       </div>

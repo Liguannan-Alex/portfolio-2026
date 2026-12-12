@@ -5,7 +5,7 @@ export const content = {
     "brand": "π·冠南",
     "location": "浙江·横店",
     "roles": [
-      "产品经理",
+      "项目经理",
       "生成式 AI 应用",
       "影视数字化"
     ],
@@ -529,7 +529,7 @@ export const content = {
     {
       "name": "portfolio-2026",
       "url": "https://github.com/Liguannan-Alex/portfolio-2026",
-      "description": "李冠南个人主页 2026 · 产品经理 × 生成式 AI × 影视数字化",
+      "description": "李冠南个人主页 2026 · 项目经理 × 生成式 AI × 影视数字化",
       "language": "HTML",
       "updated": "2026-08-28"
     },

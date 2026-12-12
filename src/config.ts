@@ -54,7 +54,7 @@ export interface HeroConfig {
 
 export const heroConfig: HeroConfig = {
   title: "李冠南 LI GUANNAN",
-  subtitleLine1: "产品经理 × 生成式 AI × 影视数字化 —— 在中国影视之都横店，把「想法」一路落成「上架」。",
+  subtitleLine1: "项目经理 × 生成式 AI × 影视数字化 —— 在中国影视之都横店，把「想法」一路落成「上架」。",
   subtitleLine2: "7 年影视 · 产品 · AI 跨界，400+ 影城协同落地经验。",
   ctaText: "看看项目 View Work",
 };

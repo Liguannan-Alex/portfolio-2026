@@ -454,7 +454,7 @@ export function DrivingWorld() {
           <span className="drive-eyebrow">WELCOME TO MY LITTLE SET</span>
           <h1>你好，我是冠南。</h1>
           <p>
-            我在横店做产品。
+            我在横店做{content.identity.roles[0]}。
             <br />
             从影院直播、卡牌上架，到影视 AI 工具。
           </p>

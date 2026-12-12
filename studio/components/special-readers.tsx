@@ -1,6 +1,7 @@
 "use client";
 import { ArrowLeft, ArrowRight, ArrowUpRight, X, Map, CarFront } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { content } from "@/lib/world/content";
 import { careerEntries } from "@/lib/world/career";
 import { exhibits, ipRoute, displays, ipStory, type Booth } from "@/lib/world/merchandise";
 import { storyAt, storyRoute, type Route, type Station } from "@/lib/world/guide";
@@ -37,7 +38,7 @@ export function Timeline({ container, parent, open, close, back }: Props) {
         </div>
         <DialogTitle className="world-dialog-title">李冠南 · 履历总览</DialogTitle>
         <DialogDescription className="world-dialog-description">
-          产品经理　/　影视数字化与 AI 应用　/　浙江横店
+          {content.identity.roles[0]}　/　影视数字化与 AI 应用　/　浙江横店
         </DialogDescription>
         <div className="timeline-scroll">
           <div className="timeline-exhibits">

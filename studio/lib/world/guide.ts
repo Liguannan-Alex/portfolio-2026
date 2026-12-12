@@ -120,7 +120,7 @@ export const gates: Record<
     short: "认识我",
     hint: "关于我 · 邮箱与公众号",
     title: "认识我 · 联系",
-    summary: "在横店，做影视与 AI 产品",
+    summary: content.identity.roles[0] + " · 浙江横店",
   },
   works: {
     short: "作品",
