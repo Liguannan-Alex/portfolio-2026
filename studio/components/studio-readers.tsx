@@ -220,6 +220,8 @@ export function Screening({
 }
 
 function Profile() {
+  const email = content.contacts.find((item) => item.id === "email")!;
+  const github = content.contacts.find((item) => item.id === "github")!;
   return (
     <div className="place-content profile-content">
       <div className="profile-bio">
@@ -240,18 +242,18 @@ function Profile() {
         用到具体工作里。如果你也在做影视工具，欢迎带着一个场景来聊。
       </p>
       <div className="profile-links">
-        <a href={content.contacts[0].href}>
+        <a href={email.href}>
           <Mail size={17} />
           给我写信
         </a>
-        <a href={content.contacts[2].href} target="_blank" rel="noreferrer">
+        <a href={github.href} target="_blank" rel="noreferrer">
           <CodeXml size={17} /> GitHub
         </a>
         <a href="https://piguannan.com/classic/" target="_blank" rel="noreferrer">
           经典主页 ↗
         </a>
       </div>
-      <p className="email-address">{content.contacts[0].value}</p>
+      <p className="email-address">{email.value}</p>
       <div className="wechat-card">
         <img loading="lazy" src="/world/wechat-qr.png" alt="公众号 π·冠南 二维码" />
         <p>

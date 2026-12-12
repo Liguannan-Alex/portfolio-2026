@@ -1,0 +1,16 @@
+# Requests to compliant automated clients. This file is not access control.
+User-agent: Python
+User-agent: python-requests
+User-agent: Python-urllib
+User-agent: python-httpx
+User-agent: aiohttp
+User-agent: Scrapy
+User-agent: MechanicalSoup
+Disallow: /
+
+User-agent: *
+Disallow: /world/wechat-qr.png
+Disallow: /world/avatar.png
+Disallow: /world/avatar.webp
+Disallow: /world/vehicle.glb
+Disallow: /index.rsc

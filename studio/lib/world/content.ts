@@ -642,15 +642,6 @@ export const content = {
       "verification": "owner-already-published"
     },
     {
-      "id": "wechat",
-      "label": "WeChat",
-      "value": "PiGuannan",
-      "href": null,
-      "interaction": "copy-text",
-      "sourceId": "legacy-home",
-      "verification": "owner-already-published"
-    },
-    {
       "id": "github",
       "label": "GitHub",
       "value": "@Liguannan-Alex",
