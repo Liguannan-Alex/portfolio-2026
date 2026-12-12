@@ -1,10 +1,12 @@
 import { memo } from "react";
-import { locations, type Point } from "@/lib/world/driving";
-import { outline, paths, roadTo, type Station } from "@/lib/world/guide";
+import { type Point } from "@/lib/world/driving";
+import { outline, paths, roadTo, type Station, destinations } from "@/lib/world/guide";
 import { trees } from "@/lib/world/layout";
 import { verge } from "@/lib/world/planting";
 
 const project = ([x, z]: number[]) => [430 + x * 10, 430 + z * 10].join(",");
+// SVG world projection and DOM hit targets use the same bounds.
+export const onAtlas = (p: Point) => ({ x: p.x + 50, y: p.z + 60 });
 const land = outline.map(project).join(" ");
 const roads = paths.map((line) => "M" + line.map(project).join("L")).join("");
 const coastTrees = [
@@ -43,6 +45,50 @@ function Building({ id }: { id: Station }) {
   return (
     <g stroke="#493f36" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round">
       <ellipse cx="7" cy="-5" rx="55" ry="11" fill="#244a44" opacity=".28" stroke="none" />
+      {id === "cards" && (
+        <>
+          {[-1, 1, 0].map((n) => (
+            <g
+              key={n}
+              transform={
+                "translate(" + n * 28 + " " + (n === 0 ? -13 : 0) + ") rotate(" + n * 17 + " 0 -40)"
+              }
+            >
+              <rect x="-29" y="-88" width="58" height="80" rx="5" fill="#ffde91" />
+              <rect
+                x="-23"
+                y="-82"
+                width="46"
+                height="68"
+                rx="3"
+                fill={n === 0 ? "#ae492f" : "#226369"}
+              />
+              <circle cy="-51" r="15" fill="#ffe7ad" />
+              <path d="M-9 -26h18" stroke="#ffdf97" />
+              <path d="M-6 -56L6 -51 -6 -45Z" fill="#71372e" stroke="none" />
+            </g>
+          ))}
+        </>
+      )}
+      {id === "toys" && (
+        <>
+          <rect x="-41" y="-66" width="82" height="58" fill="#f7ce8c" rx="5" />
+          <path d="M-48 -59L-36 -84H36L48 -59Z" fill="#fff1cc" />
+          {[-2, -1, 0, 1, 2].map((n) => (
+            <path
+              key={n}
+              d={"M" + (n * 15 - 4) + " -82h8L" + (n * 19 + 5) + " -59q-5 8-10 0Z"}
+              stroke="none"
+              fill="#b54932"
+            />
+          ))}
+          <path d="M-21 -9v-23h42v23M0 -49v-13" fill="#347571" />
+          <rect x="-24" y="-47" width="48" height="28" rx="6" fill="#2a7170" />
+          <circle cy="-51" r="4" fill="#faac46" />
+          <circle cx="-11" cy="-33" r="5" fill="#ffde95" />
+          <circle cx="11" cy="-33" r="5" fill="#ffde95" />
+        </>
+      )}
       {id === "works" && (
         <>
           <path d="M-44 -5V-73H47V-4" fill="#b8573f" strokeWidth="6" />
@@ -88,20 +134,24 @@ function Building({ id }: { id: Station }) {
       )}
       {id === "career" && (
         <>
-          {[-33, 32].map((x) => (
-            <g transform={"translate(" + x + " -16) rotate(" + x * 0.29 + ")"} key={x}>
-              <rect x="-23" y="-35" width="46" height="47" rx="4" fill="#4c8180" />
-              <path d="M-23 -22H23M-13 -35V12M13 -35V12" stroke="#edc28a" />
-            </g>
+          <path d="M-60 -67Q-28 -91 5 -71T60 -72V-13Q38 3 5 -11T-60 -7Z" fill="#244b51" />
+          <path
+            d="M-55 -61Q-26 -81 5 -64T57 -65M-55 -16Q-25 -33 5 -19T57 -20"
+            fill="none"
+            stroke="#ffe2aa"
+            strokeWidth="5"
+            strokeDasharray="4 7"
+          />
+          {[-1, 0, 1].map((k) => (
+            <rect
+              key={k}
+              x={k * 35 - 13}
+              y={-55 + k * 7}
+              width="27"
+              height="27"
+              fill={k === 0 ? "#f69653" : "#fbe2ad"}
+            />
           ))}
-          <path d="M-33 -39L-38 -78H38L33 -39" fill="#a45434" />
-          <path d="M-26 -37L-31 -70H31L26 -37" fill="#754e36" />
-          <path d="M-20 -28l-11 -34 20 -10 13 36M0 -30l4 -44 20 5-2 32" fill="#df9962" />
-          <path d="M-14 -32l4 -55 28 5-3 56" fill="#fae3ac" />
-          <path d="M-1 -74h11m-12 9H9" stroke="#a86d47" />
-          <rect x="-34" y="-38" width="68" height="36" rx="4" fill="#c97940" />
-          <path d="M-23 -38V-4M23 -38V-4" stroke="#ffd899" strokeWidth="6" />
-          <rect x="-7" y="-32" width="14" height="14" rx="3" fill="#fed37d" />
         </>
       )}
       {id === "coffee" && (
@@ -177,14 +227,21 @@ const Terrain = memo(function Terrain() {
   ].filter(
     ([x, y]) =>
       verge((x - 430) / 10, (y - 448) / 10) > 0.66 &&
-      !locations.some(
+      !destinations.some(
         (p) => Math.abs(x - 430 - 10 * p.x) < 57 && Math.abs(y - 430 - 10 * p.z) < 50,
       ),
   );
   return (
     <>
       <defs>
-        <linearGradient id="sea" x2=".36" y2="1">
+        <linearGradient
+          id="sea"
+          x1="-70"
+          y1="-170"
+          x2="290"
+          y2="830"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop stopColor="#80cec4" />
           <stop offset="1" stopColor="#286d7c" />
         </linearGradient>
@@ -249,8 +306,8 @@ const Terrain = memo(function Terrain() {
           <polygon points={land} />
         </clipPath>
       </defs>
-      <rect width="860" height="860" fill="url(#sea)" />
-      <rect width="860" height="860" fill="url(#waves)" />
+      <rect x="-2570" y="-1170" width="6000" height="3000" fill="url(#sea)" />
+      <rect x="-2570" y="-1170" width="6000" height="3000" fill="url(#waves)" />
       <polygon
         points={land}
         transform="translate(0 18)"
@@ -301,11 +358,33 @@ const Terrain = memo(function Terrain() {
             {i % 2 === 0 && <use href="#meadow-spray" transform="translate(-22 8)" />}
           </g>
         ))}
-        <path d="M355 226l22 -53 16 18 18 -30 41 65Z" fill="#52866b" />
-        <path d="M355 226l22 -53 6 53M381 226l30 -65 -3 65" fill="#91ad79" />
-        <path d="M397 182l14 -21 14 22 -16 -7Z" fill="#f9ebc4" />
+        <g transform="translate(406 -67)">
+          <rect
+            x="-112"
+            y="-22"
+            width="224"
+            height="45"
+            rx="11"
+            stroke="#f9dd94"
+            strokeWidth="3"
+            fill="#28474a"
+          />
+          <text fontSize="24" fontWeight="bold" textAnchor="middle" y="9" fill="#fff0c9">
+            影视 IP 衍生展区
+          </text>
+        </g>
+        <g strokeWidth="2" stroke="#974c34" fill="#bd5334">
+          <path d="M254 54h52l-22 -9 22 -10h-52Z" />
+          <path d="M607 54h52l-22 -9 22 -10h-52Z" />
+        </g>
+        <path d="M254 94V33M607 94V33" stroke="#67452d" strokeWidth="4" />
+        <g transform="translate(-198 60)">
+          <path d="M355 226l22 -53 16 18 18 -30 41 65Z" fill="#52866b" />
+          <path d="M355 226l22 -53 6 53M381 226l30 -65 -3 65" fill="#91ad79" />
+          <path d="M397 182l14 -21 14 22 -16 -7Z" fill="#f9ebc4" />
+        </g>
       </g>
-      <g transform="translate(66 87)">
+      <g transform="translate(53 -49)">
         <circle r="38" stroke="#e1f0ca" strokeWidth="2" fill="#286574" />
         <text textAnchor="middle" y="-46" fontSize="22" fontWeight="700" fill="white">
           N
@@ -351,7 +430,7 @@ export function Island({
   read: (id: Station) => void;
 }) {
   return (
-    <svg className="lot-illustration" viewBox="0 0 860 860" aria-hidden="true">
+    <svg className="lot-illustration" viewBox="-70 -170 1000 1000" aria-hidden="true">
       <Terrain />
       {ready && (
         <polyline
@@ -366,7 +445,7 @@ export function Island({
           fill="none"
         />
       )}
-      {locations.map((p) => (
+      {destinations.map((p) => (
         <g
           key={p.id}
           transform={"translate(" + (430 + p.x * 10) + " " + (430 + p.z * 10 - 13) + ")"}

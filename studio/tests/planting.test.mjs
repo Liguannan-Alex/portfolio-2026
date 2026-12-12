@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { groundPlan, canPlant, verge } from "../lib/world/planting.ts";
-import { parking, paths } from "../lib/world/guide.ts";
-import { locations } from "../lib/world/driving.ts";
+import { parking, paths, destinations } from "../lib/world/guide.ts";
 import { isCareerGround } from "../lib/world/career.ts";
 const plants = groundPlan();
 
@@ -20,7 +19,7 @@ test("roots avoid paved lanes, parking pads, cases, lights and props", () => {
     assert.ok(size > 0 && Number.isFinite(size));
   }
   for (const line of paths) for (const [x, z] of line) assert.equal(canPlant(x, z, 0.01), false);
-  for (const loc of locations) {
+  for (const loc of destinations) {
     const { x, z } = parking(loc.id);
     assert.equal(canPlant(x, z, 0.01), false);
   }

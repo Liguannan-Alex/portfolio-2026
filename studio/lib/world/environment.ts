@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { makeVehicle } from "./car-model";
+import { type VehicleId } from "./vehicles";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { worldObstacles } from "./driving";
 import { outline, webImage } from "./guide";
@@ -8,11 +9,17 @@ import { batchSet, makeAtmosphere } from "./scenery";
 import { lampPosts, treeObstacles, lampObstacles, props } from "./layout";
 import { resultPoster } from "./poster";
 import { content } from "./content";
+import { ipObstacles } from "./merchandise";
+import { makeIPQuarter } from "./ip-quarter";
 import { makeCareerExhibit } from "./career-exhibit";
 import { groundPlan } from "./planting";
 import { growLandscape } from "./woodland";
 
-export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
+export async function makeEnvironment(
+  scene: THREE.Scene,
+  anisotropy = 1,
+  initialVehicle: VehicleId = "huracan",
+) {
   const assets: THREE.Texture[] = [];
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -23,10 +30,7 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
     texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
   };
-  const [gltf, avatar] = await Promise.all([
-    new GLTFLoader().loadAsync("/world/vehicle.glb"),
-    loader.loadAsync("/world/avatar.webp"),
-  ]);
+  const avatar = await loader.loadAsync("/world/guannan-cover.jpg");
   assets.push(avatar);
   avatar.colorSpace = THREE.SRGBColorSpace;
 
@@ -531,6 +535,8 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
   stage("learn", -12, 25, "开放课堂", "ai-classroom");
   // Every career record has its own physical archive and readable approach.
   const career = makeCareerExhibit(scene, anisotropy);
+  const district = makeIPQuarter(scene, anisotropy);
+  interactives.push(...district.targets);
   // GitHub arcade: cabinets and a popcorn cart tell the game-work story.
   const arcadeImages = ["/previews/hengdian-game.png", "/previews/portal.png"];
   for (let i = 0; i < 2; i++) {
@@ -644,58 +650,17 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
   }
   const garden = growLandscape(scene, materials, geometries, planting);
   const dummy = new THREE.Object3D();
-  // Detailed MIT-licensed vehicle, recoloured for the blue-scarf personal identity.
-  const bodyVisual = gltf.scene.children.find((o) => /^chassis/i.test(o.name))!;
-  const wheelTemplate = gltf.scene.children.find((o) => /^wheelContainer/i.test(o.name))!;
-  bodyVisual.removeFromParent();
-  bodyVisual.position.set(0, 0, 0);
-  bodyVisual.rotation.y = Math.PI / 2;
-  bodyVisual.traverse((o) => {
-    if (o instanceof THREE.Mesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-      const m = (o.material as THREE.MeshStandardMaterial).clone();
-      if (o.name.startsWith("bodyPainted")) {
-        m.color.set("#10a1ce");
-        m.emissive.set("#0c222b");
-        m.emissiveIntensity = 0.1;
-      }
-      if (m.emissiveIntensity > 1) m.emissiveIntensity = 1.2;
-      m.envMap = sky;
-      m.envMapIntensity = o.name.startsWith("bodyPainted") ? 0.43 : 0.2;
-      m.roughness = o.name.startsWith("bodyPainted") ? 0.225 : 0.43;
-      m.metalness = o.name.startsWith("bodyPainted") ? 0.31 : Math.min(m.metalness, 0.48);
-      materials.push(m);
-      o.material = m;
-    }
-  });
   const car = new THREE.Group();
-  car.add(bodyVisual);
+  let vehicle = makeVehicle(initialVehicle, sky);
+  car.add(vehicle.root);
   scene.add(car);
-  const wheels = Array.from({ length: 4 }, (_, i) => {
-    const pivot = new THREE.Group();
-    car.add(pivot);
-    const model = wheelTemplate.clone(true);
-    model.position.set(0, 0, 0);
-    model.rotation.y = Math.PI / 2 + (i % 2 ? Math.PI : 0);
-    pivot.add(model);
-    model.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-        if (o.name.startsWith("wheelPainted")) {
-          const m = (o.material as THREE.MeshStandardMaterial).clone();
-          m.color.set("#d7bd86");
-          o.material = m;
-          materials.push(m);
-        }
-      }
-    });
-    const rolling = model.children.find((o) => /^wheelCylinder/i.test(o.name));
-    return { pivot, rolling, model };
-  });
-  const plate = sign("π", 0, 0.34, -1.35, 0.48, 0.3, "#254c59", "#fff0d2", car);
-  plate.rotation.x = -0.05;
+  function selectVehicle(id: VehicleId) {
+    if (id === vehicle.spec.id) return;
+    const next = makeVehicle(id, sky);
+    vehicle.dispose();
+    vehicle = next;
+    car.add(next.root);
+  }
   assets.forEach(configureTexture);
   const trackGeo = new THREE.PlaneGeometry(0.19, 0.5);
   geometries.push(trackGeo);
@@ -719,16 +684,24 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
   return {
     garden,
     car,
-    wheels,
+    selectVehicle,
+    get vehicle() {
+      return vehicle;
+    },
+    get wheels() {
+      return vehicle.wheels;
+    },
     groundPhysics,
     obstacles: [
       ...worldObstacles,
+      ...ipObstacles,
       ...treeObstacles,
       ...lampObstacles,
       ...career.obstacles,
       ...props,
     ],
     screenGroups,
+    district,
     career,
     interactives,
     update: (
@@ -739,6 +712,7 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
       brake: boolean,
       low: boolean,
     ) => {
+      vehicle.lights(brake, night);
       atmosphere(t, speed, night, brake, low);
       waterUniforms.time.value = t;
       garden.update(t, position);
@@ -749,7 +723,7 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
       trackDistance += Math.abs(speed) / 60;
       if (trackDistance > 0.5 && Math.abs(speed) > 1) {
         trackDistance = 0;
-        for (const wheel of wheels) {
+        for (const wheel of vehicle.wheels) {
           const p = wheel.pivot.getWorldPosition(new THREE.Vector3());
           dummy.position.set(p.x, 0.058, p.z);
           dummy.rotation.set(-Math.PI / 2, 0, car.rotation.y);
@@ -764,6 +738,7 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
     setPreview,
     dispose: () => {
       disposed = true;
+      district.dispose();
       career.dispose();
       scene.traverse((obj) => {
         if (obj instanceof THREE.InstancedMesh) obj.dispose();
@@ -771,9 +746,7 @@ export async function makeEnvironment(scene: THREE.Scene, anisotropy = 1) {
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       assets.forEach((t) => t.dispose());
-      gltf.scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
+      vehicle.dispose();
     },
   };
 }

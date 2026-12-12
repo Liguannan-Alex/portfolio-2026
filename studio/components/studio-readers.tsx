@@ -16,6 +16,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { content } from "@/lib/world/content";
+import { boothAt, ipRoute } from "@/lib/world/merchandise";
 import { careerEntries } from "@/lib/world/career";
 import {
   featureStories,
@@ -133,6 +134,21 @@ export function Screening({
             <DialogDescription className="showcase-description">
               {project.description}
             </DialogDescription>
+            {project.id === "card-ip" && (
+              <div className="merch-links">
+                <b>影视 IP 衍生展区</b>
+                <div>
+                  {(["cards", "toys"] as const).map((id) => (
+                    <button
+                      key={id}
+                      onClick={() => (boothAt(parent)?.id === id ? close() : open(ipRoute(id)))}
+                    >
+                      {id === "cards" ? "卡牌工坊" : "玩具门店"} ↗
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {story && (
               <button
                 className="related"
@@ -207,7 +223,12 @@ function Profile() {
   return (
     <div className="place-content profile-content">
       <div className="profile-bio">
-        <img src="/world/avatar.webp" alt="蓝白围巾的冠南" />
+        <img
+          src="/world/guannan-cover.jpg"
+          width="1122"
+          height="1122"
+          alt="李冠南的 PORTRAIT 杂志封面照"
+        />
         <div>
           <h3>李冠南</h3>
           <p>产品经理 · 浙江横店</p>
@@ -249,8 +270,8 @@ function Profile() {
       <details className="world-credits">
         <summary>关于这个世界与开源致谢</summary>
         <p>
-          场景源自我的个人经历与项目。车辆模型与树叶纹理来自 Bruno Simon 的 MIT
-          开源作品。三维渲染与物理模拟使用 Three.js 和 Rapier。
+          场景源自我的个人经历与项目。车身和轮毂为片场定制的风格化模型。树叶纹理来自 Bruno Simon 的
+          MIT 开源作品。三维渲染与物理模拟使用 Three.js 和 Rapier。
         </p>
         <a href="/world/BRUNO-MIT-LICENSE.txt" target="_blank" rel="noreferrer">
           查看资源许可 ↗

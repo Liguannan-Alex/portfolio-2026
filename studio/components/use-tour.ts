@@ -76,7 +76,7 @@ export function useTour() {
       } catch {}
       return next;
     });
-    if (!route.includes("/")) return;
+    if (!route.startsWith("project/") && !route.startsWith("career/")) return;
     setRecent((old) => {
       const next = { ...old, [station]: route };
       try {

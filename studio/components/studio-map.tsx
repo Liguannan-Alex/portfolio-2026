@@ -1,5 +1,7 @@
 "use client";
-import { Island } from "./lot-illustration";
+import { AtlasViewport } from "./atlas-viewport";
+import { exhibits } from "@/lib/world/merchandise";
+import { Island, onAtlas } from "./lot-illustration";
 import { useRef, useState, type RefObject } from "react";
 import {
   Navigation,
@@ -19,6 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { locations, type Point } from "@/lib/world/driving";
 import {
   gates,
+  destinations,
   destination,
   resumeTitle,
   place,
@@ -58,6 +61,7 @@ export function StudioMap({
   bookmark,
 }: Props) {
   const [graphic, toggle] = useState(false);
+  const [wide, expand] = useState(false);
   const [active, pick] = useState(bookmark.current.id);
   const list = useRef<HTMLDivElement>(null);
   const station = place(active);
@@ -83,13 +87,16 @@ export function StudioMap({
     >
       <DialogContent
         container={container}
-        className="world-dialog studio-map-dialog"
+        className={"world-dialog studio-map-dialog new-map " + (wide ? "wide-atlas" : "")}
         showCloseButton={false}
       >
         <div className="world-dialog-top">
           <span>PI GUANNAN　 /　 EXPLORE</span>
+          <button className="wide-switch" aria-pressed={wide} onClick={() => expand(!wide)}>
+            {wide ? "显示列表" : "展开地图"}
+          </button>
           <button className="view-switch" aria-pressed={graphic} onClick={() => toggle(!graphic)}>
-            {graphic ? "看列表" : "看路网"}
+            {graphic ? "看列表" : "看地图"}
           </button>
           <button aria-label="关闭地图" onClick={close}>
             <X size={20} />
@@ -98,14 +105,14 @@ export function StudioMap({
         <DialogTitle className="world-dialog-title">片场地图</DialogTitle>
         <DialogDescription className="world-dialog-description">
           {graphic
-            ? "点击编号，打开该站内容。"
+            ? "点地标直读，双指缩放，拖动查看。"
             : ready
-              ? "点站名直接读，选「到现场」移动车辆。"
-              : "七站都能直接阅读，无需等待场景加载。"}
+              ? "点站名直接读，滚轮缩放，拖动查看。"
+              : "场景加载期间也可以直接阅读。"}
         </DialogDescription>
         <div className={graphic ? "studio-map-grid show-graphic" : "studio-map-grid"}>
           <div className="studio-map-art">
-            <div className="map-plate">
+            <AtlasViewport expanded={wide} position={ready ? onAtlas(position) : undefined}>
               <Island
                 active={active}
                 position={position}
@@ -113,18 +120,18 @@ export function StudioMap({
                 select={select}
                 read={direct}
               />
-              {locations.map((p, i) => (
+              {destinations.map((p, i) => (
                 <button
                   className="map-pin"
                   key={p.id}
-                  style={{ left: (p.x + 43) / 0.86 + "%", top: (p.z + 43) / 0.86 + "%" }}
+                  style={{ left: onAtlas(p).x + "%", top: onAtlas(p).y + "%" }}
                   aria-label={"地图直读" + p.name}
                   aria-pressed={active === p.id}
                   onFocus={() => select(p.id, true)}
                   onPointerEnter={() => select(p.id, true)}
                   onClick={() => direct(p.id)}
                 >
-                  <strong>{i + 1}</strong>
+                  <strong>{i < 7 ? i + 1 : i === 7 ? "A" : "B"}</strong>
                   <span>{gates[p.id].short}</span>
                 </button>
               ))}
@@ -133,12 +140,12 @@ export function StudioMap({
                   className="map-current"
                   title="小车位置"
                   style={{
-                    left: (position.x + 43) / 0.86 + "%",
-                    top: (position.z + 43) / 0.86 + "%",
+                    left: onAtlas(position).x + "%",
+                    top: onAtlas(position).y + "%",
                   }}
                 />
               )}
-            </div>
+            </AtlasViewport>
             <div className="map-legend">
               <span>
                 {ready && <i />}
@@ -162,6 +169,49 @@ export function StudioMap({
               bookmark.current.scroll = ev.currentTarget.scrollTop;
             }}
           >
+            <section className="map-ip">
+              <div className="ip-band">
+                <b>影视 IP 衍生展区</b>
+                <small>北区 · 2024—2025</small>
+              </div>
+              {exhibits.map((point, i) => (
+                <div
+                  key={point.id}
+                  className="ip-line"
+                  data-place={point.id}
+                  data-selected={point.id === active}
+                  onFocus={() => select(point.id)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "mouse") select(point.id);
+                  }}
+                >
+                  <button className="ip-read" onClick={() => direct(point.id)}>
+                    <em>{i === 0 ? "A" : "B"}</em>
+                    <span>
+                      <b>{point.name} ↗</b>
+                      <small>{gates[point.id].hint}</small>
+                    </span>
+                  </button>
+                  {ready && (
+                    <>
+                      <button aria-label={"到现场 · " + point.name} onClick={() => go(point.id)}>
+                        到现场
+                      </button>
+                      <button
+                        aria-label={"自己开往" + point.name}
+                        onClick={() => go(point.id, true)}
+                      >
+                        <Navigation size={15} />
+                        指路
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </section>
+            <button className="map-resume" onClick={() => read("timeline")}>
+              履历总览 · 十段经历 <ArrowUpRight size={15} />
+            </button>
             {locations.map((p, i) => {
               const Icon = icons[p.id],
                 last = resumeTitle(recent[p.id]);

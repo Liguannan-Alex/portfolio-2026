@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
+  CarFront,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -23,6 +24,7 @@ import { combineTouchInput } from "@/lib/world/touch-input";
 import { CareerReader } from "@/components/career-reader";
 import { careerEntries } from "@/lib/world/career";
 import {
+  destinations,
   destination,
   direction,
   roadTo,
@@ -39,8 +41,12 @@ import {
   type Route,
 } from "@/lib/world/guide";
 import type { WorldApi, WorldHud } from "@/lib/world/scene";
+import { boothAt, ipRoute, type Booth } from "@/lib/world/merchandise";
+import { IPReader, Timeline } from "./special-readers";
 import { StudioMap } from "./studio-map";
 import { Screening, Collection, type LabMark } from "./studio-readers";
+import { Garage } from "./garage";
+import { carKey, carSpec, type VehicleId } from "@/lib/world/vehicles";
 import { useTour } from "./use-tour";
 
 const driverKeys = [
@@ -74,25 +80,52 @@ export function DrivingWorld() {
   });
   const [touchMode, setTouchMode] = useState(false);
   const { route, parent, open, close, drive, intro, visited, recent } = useTour();
+  const [vehicle, setVehicle] = useState<VehicleId>("huracan");
+  const [candidate, pickVehicle] = useState<VehicleId | null>(null);
+  const preview = candidate ?? vehicle;
+  const garage = route === "garage";
+  useEffect(() => {
+    try {
+      const saved = carSpec(localStorage.getItem(carKey)).id;
+      setVehicle(saved);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (!garage) pickVehicle(null);
+  }, [garage]);
+  function takeWheel() {
+    try {
+      localStorage.setItem(carKey, preview);
+    } catch {}
+    setVehicle(preview);
+    if (ready) drive();
+    else close();
+  }
   const project = projectAt(route),
     story = storyAt(route);
   const linked = story && content.projects.find((p) => featureStories[p.id] === story.id);
   const stage =
     project && (project.category === "works" || project.category === "learn") ? project : null;
+  const booth = boothAt(route);
+  const [chapter, setChapter] = useState<Record<Booth, number>>({ cards: 0, toys: 0 });
   const mapMark = useRef<{ id: Station; scroll: number }>({ id: "works", scroll: 0 });
   const labMark = useRef<LabMark>({ tab: "projects", scroll: 0 });
   const back =
-    parent === "map"
-      ? "返回地图"
-      : parent === "lab"
-        ? "返回游戏厅"
-        : storyAt(parent)
-          ? "返回履历"
-          : projectAt(parent)
-            ? "返回作品"
-            : !ready
-              ? "返回首页"
-              : "回到片场";
+    parent === "timeline"
+      ? "返回总览"
+      : boothAt(parent)
+        ? "返回展区"
+        : parent === "map"
+          ? "返回地图"
+          : parent === "lab"
+            ? "返回游戏厅"
+            : storyAt(parent)
+              ? "返回履历"
+              : projectAt(parent)
+                ? "返回作品"
+                : !ready
+                  ? "返回首页"
+                  : "回到片场";
   const exploring = ready && !intro && !route;
   const held = useRef(new globalThis.Map<number, Partial<Input>>());
   const [touch, setTouch] = useState<Input>({ throttle: 0, steer: 0, brake: false });
@@ -128,7 +161,16 @@ export function DrivingWorld() {
   }
   interaction.current = (id) => {
     if (route || intro) return;
+    if (id.startsWith("step/")) {
+      const [, which, n] = id.split("/");
+      if (which === "cards" || which === "toys") {
+        setChapter((c) => ({ ...c, [which]: Number(n) }));
+        open(ipRoute(which));
+      }
+      return;
+    }
     if (id.startsWith("career:")) open(storyRoute(Number(id.slice(7))));
+    else if (boothAt(id)) open(id as Route);
     else if (projectAt(id)) open(id as Route);
     else if (stationAt(id)) openStation(id as Station);
   };
@@ -166,8 +208,10 @@ export function DrivingWorld() {
       .then(async ({ createWorld }) => {
         if (!live) return;
         let preferLow = false;
+        let initialVehicle: VehicleId = "huracan";
         try {
           preferLow = localStorage.getItem("pi-quality") === "low";
+          initialVehicle = carSpec(localStorage.getItem(carKey)).id;
         } catch {}
         const world = await createWorld(
           el,
@@ -176,6 +220,7 @@ export function DrivingWorld() {
           },
           (id) => interaction.current(id),
           preferLow,
+          initialVehicle,
         );
         if (!live) {
           world.dispose();
@@ -203,11 +248,17 @@ export function DrivingWorld() {
     if (!ready || !world) return;
     world.setIntro(intro);
     world.setPaused(Boolean(route));
-    world.setShowcase(stage?.category ?? null, stage?.id);
+    world.setShowcase(
+      booth?.id ?? stage?.category ?? null,
+      booth ? String(chapter[booth.id]) : stage?.id,
+    );
     world.setCareer(story?.index ?? null);
     if (!route && !intro)
       requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
-  }, [ready, route, stage, story, intro]);
+  }, [ready, route, stage, story, intro, booth, chapter]);
+  useEffect(() => {
+    if (ready) api.current?.selectVehicle(garage ? preview : vehicle, garage);
+  }, [garage, preview, vehicle, ready]);
   useEffect(() => {
     api.current?.setQuality(low);
   }, [low, ready]);
@@ -226,6 +277,12 @@ export function DrivingWorld() {
         (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable="true"]')
       )
         return;
+      if (e.code === "KeyG" && !e.repeat && (!route || garage)) {
+        e.preventDefault();
+        if (garage) close();
+        else open("garage");
+        return;
+      }
       if (e.code === "KeyM" && !e.repeat && (!route || route === "map")) {
         e.preventDefault();
         if (route) close();
@@ -268,13 +325,15 @@ export function DrivingWorld() {
       onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     };
   }
-  const nearby = locations.find((p) => p.id === hud.nearby);
+  const nearby = destinations.find((p) => p.id === hud.nearby);
   const career = hud.careerIndex == null ? null : careerEntries[hud.careerIndex];
   const directionHint = guide ? direction(roadTo(hud.position, guide)) : null;
   useEffect(() => {
     api.current?.guide(exploring ? guide : null);
   }, [exploring, guide]);
   const props = { container: root.current, open, close, drive, back, ready };
+  const toExhibit = (id: Booth) => (boothAt(parent)?.id === id ? close() : open(ipRoute(id)));
+  const toTimeline = () => (parent === "timeline" ? close() : open("timeline"));
   const pins = hud.labels.filter((p) => p.visible && !(p.id === "career" && career));
   const idle = exploring && hud.speed < 10;
   return (
@@ -289,8 +348,9 @@ export function DrivingWorld() {
         touchMode ? "is-touch" : "is-keyboard",
         night ? "is-night" : "",
         intro || (!ready && !route) ? "is-intro" : "",
-        stage ? "is-viewing" : "",
+        stage || booth ? "is-viewing" : "",
         story ? "is-career-reading" : "",
+        garage ? "is-garage" : "",
         ready ? "ready" : "",
       ].join(" ")}
     >
@@ -298,11 +358,11 @@ export function DrivingWorld() {
         {!ready && !route && (
           <img
             className="world-poster"
-            alt="冠南的片场入口"
+            alt="李冠南的 PORTRAIT 杂志封面照"
             fetchPriority="high"
-            width="820"
-            height="820"
-            src="/world/arrival.webp"
+            width="1122"
+            height="1122"
+            src="/world/guannan-cover.jpg"
           />
         )}
         <canvas
@@ -312,7 +372,7 @@ export function DrivingWorld() {
           aria-label={
             touchMode
               ? "按住方向键驾驶，双指前进与转向。点场景物件阅读，拖动画面调整视角。"
-              : "WASD 或方向键驾驶，空格跳跃，B 刹车，E 或回车查看，R 复位，M 地图。拖动平移，滚轮缩放。"
+              : "WASD 或方向键驾驶，空格跳跃，B 刹车，E 或回车查看，R 复位，M 地图，G 车库。拖动平移，滚轮缩放。"
           }
         />
         {!ready && !route && (
@@ -337,6 +397,16 @@ export function DrivingWorld() {
             </div>
           </button>
           <div className="drive-toolbar">
+            <button
+              className="garage-toggle"
+              aria-label="打开车库"
+              title={"车库 · " + carSpec(vehicle).name + " (G)"}
+              onClick={() => open("garage")}
+            >
+              <CarFront size={19} />
+              <span>车库</span>
+              {!touchMode && <kbd>G</kbd>}
+            </button>
             <button className="map-toggle" aria-label="打开探索地图" onClick={() => open("map")}>
               <Map size={18} />
               地图{!touchMode && <kbd>M</kbd>}
@@ -553,6 +623,19 @@ export function DrivingWorld() {
           )}
         </>
       )}
+      {garage && (
+        <Garage
+          container={root.current}
+          current={vehicle}
+          value={preview}
+          ready={ready}
+          failed={error}
+          choose={pickVehicle}
+          turn={(delta) => api.current?.turnVehicle(delta)}
+          confirm={takeWheel}
+          close={close}
+        />
+      )}
       {route === "map" && (
         <StudioMap
           container={root.current}
@@ -566,6 +649,17 @@ export function DrivingWorld() {
           bookmark={mapMark}
         />
       )}
+      {route === "timeline" && <Timeline {...props} parent={parent} />}
+      {booth && (
+        <IPReader
+          {...props}
+          booth={booth.id}
+          parent={parent}
+          step={chapter[booth.id]}
+          pick={(n) => setChapter((c) => ({ ...c, [booth.id]: n }))}
+          go={go}
+        />
+      )}
       {story && (
         <>
           <CareerReader
@@ -577,6 +671,8 @@ export function DrivingWorld() {
             onDrive={drive}
             ready={ready}
             back={back}
+            toTimeline={toTimeline}
+            toExhibit={toExhibit}
             related={linked?.title}
             showProject={() => {
               if (!linked) return;
@@ -592,9 +688,15 @@ export function DrivingWorld() {
         </>
       )}
       {stage && <Screening {...props} project={stage} parent={parent} />}
-      {route && route !== "map" && !stage && !story && (
-        <Collection key={route} {...props} route={route} project={project} mark={labMark} />
-      )}
+      {route &&
+        !garage &&
+        route !== "timeline" &&
+        !booth &&
+        route !== "map" &&
+        !stage &&
+        !story && (
+          <Collection key={route} {...props} route={route} project={project} mark={labMark} />
+        )}
     </div>
   );
 }

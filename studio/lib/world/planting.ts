@@ -1,5 +1,6 @@
 import { trees, lampPosts, props } from "./layout.ts";
 import { locations, worldObstacles } from "./driving.ts";
+import { ipObstacles, exhibits } from "./merchandise.ts";
 import { paths, outline } from "./guide.ts";
 import { isCareerGround } from "./career.ts";
 
@@ -49,11 +50,12 @@ const segments = paths.flatMap((line) =>
 const boxes = [
   ...worldObstacles,
   ...props,
+  ...ipObstacles,
   { x: 5, z: 16, w: 3.4, d: 5.5 },
   { x: -26, z: 1, w: 8.6, d: 3.2 },
   { x: 14, z: 20, w: 7.9, d: 2.5 },
 ];
-const pads = locations.map((p) => (p.id === "about" ? [0, 7] : [p.x, p.z]));
+const pads = [...locations, ...exhibits].map((p) => (p.id === "about" ? [0, 7] : [p.x, p.z]));
 export function verge(x: number, z: number) {
   let min = Infinity;
   for (const { a, b, dx, dz, inv } of segments) {
@@ -208,6 +210,20 @@ export function groundPlan() {
         );
       }
     }
+  }
+  for (let i = 0; i < 11300; i++) {
+    const x = rnd() * 48 - 25,
+      z = -36 - rnd() * 18;
+    const d = verge(x, z);
+    if (d < 0.05 || rnd() > 0.31 + 0.76 * moisture(x, z)) continue;
+    add(
+      i % 42 === 0 ? 4 : i % 31 === 0 ? 3 : 0,
+      x,
+      z,
+      (0.65 + 0.51 * rnd()) * Math.min(1, d + 0.4),
+      0.79 + 0.31 * rnd(),
+      0.08,
+    );
   }
   return plants;
 }

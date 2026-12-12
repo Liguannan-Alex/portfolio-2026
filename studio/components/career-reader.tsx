@@ -14,6 +14,8 @@ type Props = {
   back: string;
   related?: string;
   showProject: () => void;
+  toTimeline: () => void;
+  toExhibit: (id: "cards" | "toys") => void;
   onDrive: () => void;
 };
 export function CareerReader({
@@ -27,6 +29,8 @@ export function CareerReader({
   related,
   showProject,
   onDrive,
+  toTimeline,
+  toExhibit,
 }: Props) {
   const centerYear = useCallback(
     (nav: HTMLElement | null) => {
@@ -69,8 +73,11 @@ export function CareerReader({
           }}
         >
           <header className="career-reader-top">
+            <button className="all-years" onClick={toTimeline}>
+              履历总览
+            </button>
             <span>
-              一段经历 · {String(entry.index + 1).padStart(2, "0")} / {careerEntries.length}
+              {String(entry.index + 1).padStart(2, "0")} / {careerEntries.length}
             </span>
             <div>
               <button onClick={onMap} aria-label="从履历打开地图">
@@ -103,9 +110,18 @@ export function CareerReader({
               <strong>{entry.role}</strong>
             </div>
             <div className="career-result">
-              <span>{entry.index === 9 ? "正在探索" : "这段经历留下了什么"}</span>
+              <span>{entry.index === 9 ? "正在探索" : "项目与成果"}</span>
               <DialogDescription>{entry.result}</DialogDescription>
             </div>
+            {entry.kind === "cards" && (
+              <div className="merch-links">
+                <b>影视 IP 衍生展区</b>
+                <div>
+                  <button onClick={() => toExhibit("cards")}>卡牌工坊 ↗</button>
+                  <button onClick={() => toExhibit("toys")}>玩具门店 ↗</button>
+                </div>
+              </div>
+            )}
             {related && (
               <button className="career-project" onClick={showProject}>
                 看作品 · {related} <ArrowRight size={15} />

@@ -2,16 +2,30 @@ import { locations, type Point } from "./driving.ts";
 import { content } from "./content.ts";
 import { careerEntries } from "./career.ts";
 
-export type Station = (typeof locations)[number]["id"];
+import { exhibits, boothAt, ipRoute, type Booth } from "./merchandise.ts";
+export const destinations = [...locations, ...exhibits] as const;
+export type MainStation = (typeof locations)[number]["id"];
+export type Station = (typeof destinations)[number]["id"];
 export type Project = (typeof content.projects)[number];
-export type Route = "map" | Station | `project/${Project["id"]}` | `career/${string}`;
+export type Route =
+  | "garage"
+  | "map"
+  | "timeline"
+  | `ip/${Booth}`
+  | MainStation
+  | `project/${Project["id"]}`
+  | `career/${string}`;
 export type Memory = Partial<Record<Station, Route>>;
 
 export const outline = [
   [-36, -31],
-  [-20, -38],
-  [0, -36],
-  [21, -37],
+  [-26, -37],
+  [-23, -48],
+  [-15, -54],
+  [0, -53],
+  [12, -54],
+  [20, -47],
+  [21, -38],
   [35, -23],
   [37, -1],
   [34, 22],
@@ -34,6 +48,7 @@ export const paths = [
   [
     [-17, -10],
     [-9, -12.5],
+    [-2, -13.6666667],
     [3, -14.5],
     [16, -13],
   ],
@@ -74,6 +89,28 @@ export const paths = [
     [27, 19],
     [28, 4],
   ],
+  [
+    [-9, -12.5],
+    [-9, -20.5],
+    [-12.6, -24.2],
+    [-13, -36],
+  ],
+  [
+    [-13, -36],
+    [-2, -36],
+    [10, -36],
+  ],
+  [
+    [-2, -36],
+    [-2, -22],
+    [-2, -13.6666667],
+  ],
+  [
+    [10, -36],
+    [13.5, -29.6],
+    [10, -23.5],
+    [-2, -22],
+  ],
 ];
 export const gates: Record<
   Station,
@@ -95,7 +132,7 @@ export const gates: Record<
     short: "履历",
     hint: "10 段经历 · 影视与 AI",
     title: "履历长廊",
-    summary: "走近档案箱，翻看每一段经历",
+    summary: "沿着胶片，看十段经历",
   },
   lab: {
     short: "游戏厅",
@@ -108,6 +145,18 @@ export const gates: Record<
     hint: "AI 公开课 · 学习资料",
     title: "开放课堂",
     summary: "从会问 AI，到能对结果负责",
+  },
+  cards: {
+    short: "卡牌",
+    hint: "《大圣归来》 · 400+ 影城",
+    title: "卡牌工坊",
+    summary: "从版权沟通、设计和量产到影城上架",
+  },
+  toys: {
+    short: "玩具",
+    hint: "6 家店 · 选址与陈列",
+    title: "玩具门店",
+    summary: "选址、陈列和视频宣传",
   },
   coffee: {
     short: "咖啡",
@@ -122,7 +171,7 @@ export const gates: Record<
     summary: "从一条剧组线索找到原始依据",
   },
 };
-export const place = (id: Station) => locations.find((p) => p.id === id)!;
+export const place = (id: Station) => destinations.find((p) => p.id === id)!;
 export function parking(id: Station): Point {
   if (id === "about") return { x: 0, z: 7 };
   const p = place(id);
@@ -130,7 +179,7 @@ export function parking(id: Station): Point {
 }
 export function closestStation(pos: Point, previous: string | null): Station | null {
   return (
-    locations.find(
+    destinations.find(
       (p) =>
         Math.hypot(p.x - pos.x, p.z - pos.z) <
         (p.id === "about" ? 5.1 : 3.6) + (p.id === previous ? 0.6 : 0),
@@ -148,13 +197,18 @@ export const projectRoute = (p: Project): Route => ("project/" + p.id) as Route;
 export const storyRoute = (n: number): Route => ("career/" + careerEntries[n].id) as Route;
 export const projectAt = (r?: string) => content.projects.find((p) => projectRoute(p) === r);
 export const storyAt = (r?: string) => careerEntries.find((e) => storyRoute(e.index) === r);
-export const stationAt = (r?: string): Station | undefined =>
-  projectAt(r)?.category ?? (storyAt(r) ? "career" : locations.find((p) => p.id === r)?.id);
+export const stationAt = (r?: string): MainStation | undefined =>
+  boothAt(r)
+    ? "works"
+    : r === "timeline"
+      ? "career"
+      : (projectAt(r)?.category ?? (storyAt(r) ? "career" : locations.find((p) => p.id === r)?.id));
 export const routeFromHash = (hash: string): Route | undefined => {
   const raw = hash.replace(/^#\//, "");
-  return raw === "map" || stationAt(raw) ? (raw as Route) : undefined;
+  return raw === "map" || raw === "garage" || stationAt(raw) ? (raw as Route) : undefined;
 };
 export function destination(id: Station, recent: Memory = {}): Route {
+  if (id === "cards" || id === "toys") return ipRoute(id);
   const r = recent[id];
   if (r && stationAt(r) === id && (storyAt(r) || projectAt(r)) && id !== "lab") return r;
   if (id === "career") return storyRoute(0);

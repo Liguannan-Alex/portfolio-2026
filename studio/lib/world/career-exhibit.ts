@@ -1,114 +1,304 @@
-import * as THREE from 'three';
-import { careerEntries, normalizeCareerIndex } from './career';
+import * as T from "three";
+import { careerEntries, careerObstacles, normalizeCareerIndex } from "./career";
+import { exhibitKit, colors, group } from "./exhibit-kit";
+const titles = [
+  "工程与机器人",
+  "产品迭代",
+  "内容与增长",
+  "走进横店",
+  "影院合作",
+  "文旅平台",
+  "影院直播",
+  "数字化调研",
+  "卡牌与玩具",
+  "影视与 AI",
+];
 
-/** Small authored archive objects; all information comes from the public career data. */
-export function makeCareerExhibit(scene: THREE.Scene, anisotropy: number) {
-  const root = new THREE.Group(); scene.add(root);
-  const geometries: THREE.BufferGeometry[] = [], materials: THREE.Material[] = [], textures: THREE.Texture[] = [];
-  const palette = { ink: '#284958', paper: '#f5e5bd', wood: '#b18b60', metal: '#ddc494' };
-  const materialCache = new Map<string, THREE.MeshStandardMaterial>();
-  const material = (color: string) => {
-    if (!materialCache.has(color)) {
-      const m = new THREE.MeshStandardMaterial({ color, roughness: .8 });
-      materialCache.set(color, m); materials.push(m);
-    }
-    return materialCache.get(color)!;
-  };
-  const add = (geometry: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D) => {
-    geometries.push(geometry); const mesh = new THREE.Mesh(geometry, m);
-    mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
-  };
-  const box = (parent: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, d: number, color: string) => {
-    const mesh = add(new THREE.BoxGeometry(w, h, d), material(color), parent); mesh.position.set(x, y, z); return mesh;
-  };
-  function label(lines: string[], width: number, height: number, bg = palette.ink, fg = palette.paper) {
-    const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = Math.round(1024 * height / width);
-    const c = canvas.getContext('2d')!; c.fillStyle = bg; c.fillRect(0, 0, canvas.width, canvas.height);
-    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
-    lines.forEach((line, i) => {
-      c.font = `700 ${canvas.height / (lines.length + .6)}px "PingFang SC",Arial,sans-serif`;
-      c.fillText(line, 512, canvas.height * (i + .65) / (lines.length + .3), 940);
-    });
-    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; textures.push(texture);
-    const m = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide }); materials.push(m);
-    return { geometry: new THREE.PlaneGeometry(width, height), material: m };
-  }
-  function sign(parent: THREE.Object3D, lines: string[], width: number, height: number, bg?: string, fg?: string) {
-    const spec = label(lines, width, height, bg, fg); const mesh = add(spec.geometry, spec.material, parent); mesh.castShadow = false; return mesh;
-  }
-  box(root, 15.6, .02, -17.2, 29, .035, 5.8, '#c6ac82').castShadow = false;
-  box(root, 15.6, .05, -16.05, 28.8, .025, .12, palette.metal).castShadow = false;
-  const aisleTitle = sign(root, ['走过的路，都留下了故事。'], 9.5, .7, '#c6ac82', palette.ink);
-  aisleTitle.position.set(15.6, .052, -14.1); aisleTitle.rotation.x = -Math.PI / 2;
-  const targets: THREE.Object3D[] = [];
-  const cases = careerEntries.map(entry => {
-    const group = new THREE.Group(); group.position.set(entry.x, 0, entry.z); root.add(group);
-    const color = entry.kind === 'broadcast' ? '#648d95' : entry.kind === 'cards' ? '#b97659' : entry.index % 2 ? '#809799' : '#a9906d';
-    const body = box(group, 0, .72, 0, 2.12, 1.18, 1.45, color);
-    box(group, 0, 1.32, 0, 1.94, .055, 1.28, palette.ink);
-    for (const x of [-.83, .83]) {
-      box(group, x, .72, .741, .08, 1.12, .06, palette.metal);
-      box(group, x, .12, 0, .25, .18, 1.55, palette.ink);
-    }
-    const period = sign(group, [entry.year.replace(/\s/g, '')], 1.82, .42);
-    period.position.set(0, .83, .752);
-    box(group, 0, 1.16, .78, .25, .3, .08, palette.metal);
-    const lid = new THREE.Group(); lid.position.set(0, 1.35, -.73); group.add(lid);
-    box(lid, 0, .09, .73, 2.18, .18, 1.52, color);
-    for (const x of [-.83, .83]) box(lid, x, .191, .73, .08, .035, 1.45, palette.metal);
-    const number = sign(lid, [`${String(entry.index + 1).padStart(2, '0')} / π`], 1.25, .5, color);
-    number.position.set(0, .19, .73); number.rotation.x = -Math.PI / 2;
-    const artifacts = new THREE.Group(); artifacts.position.y = .55; artifacts.scale.setScalar(.01); group.add(artifacts);
-    if (entry.kind === 'broadcast') {
-      box(artifacts, 0, .6, 0, .1, 1.1, .1, palette.metal);
-      for (const direction of [-1, 1]) { const leg = box(artifacts, direction * .28, .1, .05, .07, .65, .07, palette.ink); leg.rotation.z = direction * -.6; }
-      box(artifacts, 0, 1.46, 0, .93, 1.45, .15, palette.ink);
-      const screen = sign(artifacts, ['LIVE', '影院直播'], .76, 1.18, '#9ac6be', palette.ink); screen.position.set(0, 1.47, .083);
-      const lamp = add(new THREE.TorusGeometry(.76, .055, 8, 48), material(palette.metal), artifacts); lamp.position.set(0, 1.62, -.2);
-    } else if (entry.kind === 'cards') {
-      ['版权', '设计', '量产', '上架'].forEach((title, i) => {
-        const card = new THREE.Group(); card.position.set((i - 1.5) * .45, 1.05 + (.3 - Math.abs(i - 1.5) * .1), .22 - i * .085); card.rotation.z = (i - 1.5) * -.16; artifacts.add(card);
-        box(card, 0, 0, 0, .78, 1.23, .045, palette.paper);
-        const face = sign(card, ['π', title], .67, 1.07, i % 2 ? '#527e87' : '#b77b57'); face.position.z = .029;
-      });
-    } else {
-      for (let i = 0; i < 3; i++) {
-        const folder = box(artifacts, (i - 1) * .35, .67 + i * .1, i * -.13, .92, 1.12, .085, i % 2 ? '#d9ba86' : palette.paper);
-        folder.rotation.z = (i - 1) * -.13;
+export function makeCareerExhibit(scene: T.Scene, anisotropy: number) {
+  const root = group(scene);
+  const kit = exhibitKit(anisotropy);
+  const { box, bar, ball, ring, sign, print, robot, cardArt } = kit;
+  const { ink, blue, red, mint, paper, gold, wood } = colors;
+  const targets: T.Object3D[] = [];
+  const stripe = print(
+    root,
+    15.6,
+    0.069,
+    -17.31,
+    29.4,
+    5.75,
+    "film-road",
+    (c, W, H) => {
+      c.fillStyle = "#263d43";
+      c.fillRect(0, 0, W, H);
+      const band = W / 10;
+      for (let i = 0; i < 10; i++) {
+        c.fillStyle = i % 2 ? "#426669" : "#385a60";
+        c.fillRect(i * band + 6, 55, band - 12, H - 110);
+        c.fillStyle = "#d8b37d";
+        c.font = "bold 33px monospace";
+        c.textAlign = "center";
+        c.fillText(
+          ("0" + (i + 1)).slice(-2) + "   /   " + careerEntries[i].year.replace(/\s/g, ""),
+          band * (i + 0.5),
+          H - 79,
+          band * 0.85,
+        );
       }
-      const face = sign(artifacts, ['经历', String(entry.index + 1).padStart(2, '0')], .66, .66, palette.paper, palette.ink); face.position.set(0, .9, .16);
+      c.fillStyle = "#f4dba5";
+      for (let i = 0; i < 70; i++)
+        for (const y of [11, H - 38]) c.fillRect((i * W) / 70 + 8, y, 27, 22);
+    },
+    3072,
+  );
+  stripe.rotation.x = -Math.PI / 2;
+  const displays = careerEntries.map((e) => {
+    const i = e.index;
+    const g = group(root, e.x, 0, e.z),
+      set = group(g);
+    const tint = [
+      blue,
+      "#434f79",
+      "#af523a",
+      "#874947",
+      "#2b626d",
+      "#446454",
+      "#a23b39",
+      "#476178",
+      "#853949",
+      "#2b595e",
+    ][i];
+    // A row of separate film premieres. The date, scene and caption stay visible from the road.
+    box(set, 0, 1.72, -0.68, 2.52, 3.39, 0.19, ink, 0.115);
+    print(set, 0, 1.78, -0.577, 2.38, 3.17, "reel-" + i, (c, W, H) => {
+      c.scale(W / 480, H / 640);
+      const grd = c.createLinearGradient(0, 0, 0, 600);
+      grd.addColorStop(0, tint);
+      grd.addColorStop(1, "#122d38");
+      c.fillStyle = grd;
+      c.fillRect(0, 0, 480, 640);
+      c.save();
+      c.translate(240, 323);
+      c.fillStyle = "#ffe3af12";
+      for (let j = 0; j < 28; j++) {
+        c.rotate(Math.PI / 14);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(-17, -350);
+        c.lineTo(18, -350);
+        c.fill();
+      }
+      c.restore();
+      c.strokeStyle = "#f0cc88";
+      c.lineWidth = 5;
+      c.strokeRect(13, 13, 454, 614);
+      c.beginPath();
+      c.arc(240, 340, 186, Math.PI, 0);
+      c.stroke();
+      c.fillStyle = "#ffedc5";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "bold 26px monospace";
+      c.fillText("R E E L    /    " + ("0" + (i + 1)).slice(-2), 240, 55);
+      c.font = 'bold 54px "PingFang SC",sans-serif';
+      c.fillText(e.year.replace(/\s/g, ""), 240, 116, 404);
+      for (let k = 0; k < 10; k++) for (const x of [27, 438]) c.fillRect(x, 164 + k * 39, 15, 18);
+    });
+    box(set, 0, 0.22, 0, 2.51, 0.32, 1.52, ink, 0.095);
+    box(set, 0, 0.424, 0, 2.36, 0.105, 1.37, gold, 0.04);
+    sign(set, titles[i], 0, 0.245, 0.775, 2.21, 0.294, ink, paper);
+    for (const side of [-1, 1]) {
+      bar(set, side * 1.205, 1.89, -0.542, 0.042, 3.1, gold);
+      ball(set, side * 1.205, 3.47, -0.542, 0.079, "!#fff3bc");
     }
-    const summary = new THREE.Group(); summary.position.set(0, 1.1, -.5); summary.rotation.y = .45; summary.scale.setScalar(.001); group.add(summary);
-    const board = sign(summary, [entry.year.replace(/\s/g, ''), entry.headline], 4.3, 1.3); board.position.y = .25;
-    const glow = add(new THREE.RingGeometry(1.45, 1.52, 48), new THREE.MeshBasicMaterial({ color: '#f3d69e', side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false }), group);
-    materials.push(glow.material); glow.rotation.x = -Math.PI / 2; glow.position.y = .053; glow.castShadow = false;
-    group.traverse(object => { if (object instanceof THREE.Mesh && object !== glow) { object.userData.careerIndex = entry.index; targets.push(object); } });
-    return { group, body, lid, artifacts, summary, glow, reveal: 0, open: 0 };
+    bar(set, 0, 0.526, 0, 0.75, 0.11, tint);
+    bar(set, 0, 0.59, 0, 0.676, 0.044, gold);
+    const light = box(g, 0, 3.49, -0.61, 2.12, 0.062, 0.14, "!#ffcc75");
+    const model = group(g, 0, 0.61, 0.045);
+    const icon = group(model, 0, 0.095, 0);
+    switch (e.id) {
+      case "engineering-foundations":
+        robot(icon, 0, 0, 0, 1.57);
+        break;
+      case "product-iterations":
+        box(icon, 0, 0.82, 0, 0.82, 1.6, 0.22, ink, 0.105);
+        box(icon, 0, 0.86, 0.116, 0.717, 1.31, 0.044, paper, 0.08);
+        sign(icon, "APP", 0, 1.29, 0.148, 0.62, 0.28, blue);
+        for (let n = 0; n < 3; n++) {
+          box(
+            icon,
+            0,
+            1.015 - n * 0.3,
+            0.154,
+            0.563,
+            0.2,
+            0.036,
+            n === 0 ? mint : "#dcb477",
+            0.025,
+          );
+        }
+        bar(icon, 0, 0.11, 0.125, 0.046, 0.024, gold, "z");
+        break;
+      case "content-and-growth":
+        for (let j = 0; j < 5; j++) {
+          const h = 0.4 + j * 0.206;
+          box(icon, (j - 2) * 0.28, h / 2, 0, 0.22, h, 0.27, j === 4 ? red : mint, 0.04);
+        }
+        for (let j = 0; j < 4; j++) {
+          const node = box(
+            icon,
+            -0.42 + j * 0.28,
+            0.645 + j * 0.206,
+            0.19,
+            0.37,
+            0.055,
+            0.07,
+            gold,
+          );
+          node.rotation.z = 0.63;
+        }
+        ball(icon, 0.62, 1.43, 0.2, 0.115, "!#ffdb89");
+        break;
+      case "enter-hengdian":
+        for (const x of [-0.58, 0.58]) {
+          box(icon, x, 0.48, 0, 0.14, 0.95, 0.26, wood);
+          box(icon, x, 0.1, 0, 0.25, 0.2, 0.4, ink);
+        }
+        box(icon, 0, 1, 0, 1.6, 0.37, 0.31, red);
+        sign(icon, "横　店", 0, 1, 0.16, 1, 0.295, red);
+        for (let k = -5; k <= 5; k++) {
+          box(
+            icon,
+            k * 0.17,
+            1.25 + 0.085 * Math.abs(k / 5) ** 2,
+            0,
+            0.156,
+            0.138,
+            0.65,
+            blue,
+            0.045,
+          );
+        }
+        break;
+      case "cinema-partnerships":
+        for (let j = 0; j < 2; j++) {
+          const t = group(icon, (j - 0.5) * 0.52, 0.81, j * 0.15);
+          t.rotation.z = j ? -0.27 : 0.24;
+          box(t, 0, 0, 0, 0.777, 1.31, 0.1, gold, 0.07);
+          sign(t, "TICKET", 0, 0.442, 0.054, 0.71, 0.26, j ? red : blue);
+          sign(t, "π", 0, 0.013, 0.057, 0.7, 0.596, ink);
+          sign(t, "横店影城", 0, -0.433, 0.057, 0.7, 0.216, paper, ink);
+        }
+        break;
+      case "tourism-platform-launch":
+        box(icon, 0, 0.95, 0, 1.66, 1.09, 0.19, ink, 0.077);
+        box(icon, 0, 0.323, 0, 0.21, 0.416, 0.28, gold);
+        box(icon, 0, 0.098, 0, 0.95, 0.11, 0.41, ink);
+        box(icon, 0, 0.94, 0.097, 1.47, 0.93, 0.04, mint);
+        ball(icon, -0.33, 1.04, 0.144, 0.17, red);
+        sign(icon, "0 → 1", 0.23, 0.796, 0.131, 0.791, 0.414, ink);
+        break;
+      case "cinema-live-broadcast":
+        bar(icon, 0, 0.5, -0.02, 0.053, 1.01, gold);
+        for (const k of [-1, 1])
+          box(icon, 0.22 * k, 0.244, 0, 0.068, 0.66, 0.078, ink).rotation.z = 0.76 * k;
+        ring(icon, 0, 1.02, 0, 0.696, 0.066, "!#ffe0a1");
+        box(icon, 0, 1, 0.11, 0.59, 0.98, 0.169, ink, 0.06);
+        sign(icon, "LIVE", 0, 1.13, 0.2, 0.53, 0.26, red);
+        sign(icon, "400+", 0, 0.85, 0.2, 0.526, 0.26, ink);
+        break;
+      case "digital-transformation-research":
+        for (let j = 0; j < 3; j++)
+          box(
+            icon,
+            0,
+            0.1 + j * 0.14,
+            0,
+            1.25,
+            0.114,
+            0.74,
+            [gold, paper, blue][j],
+            0.024,
+          ).rotation.y = j * 0.18;
+        ring(icon, -0.11, 1.13, 0.075, 0.402, 0.079, gold);
+        box(icon, 0.375, 0.66, 0.079, 0.159, 0.715, 0.158, red, 0.045).rotation.z = 0.804;
+        break;
+      case "monkey-king-cards":
+        for (let j = 0; j < 3; j++)
+          cardArt(
+            icon,
+            j,
+            (j - 1) * 0.397,
+            0.736 + (j === 1 ? 0.12 : 0),
+            j === 1 ? 0.18 : 0,
+            0.89,
+            (1 - j) * 0.277,
+          );
+        break;
+      default:
+        box(icon, 0, 0.795, 0, 1.223, 1.223, 0.262, blue, 0.13);
+        sign(icon, "AI", 0, 0.795, 0.149, 1.03, 0.894, ink);
+        for (const k of [-1, 1])
+          for (let j = -2; j <= 2; j++) {
+            box(icon, k * 0.68, 0.8 + j * 0.2, 0, 0.22, 0.079, 0.112, gold);
+            box(icon, j * 0.2, 0.8 + k * 0.68, 0, 0.079, 0.222, 0.112, gold);
+          }
+    }
+    kit.bake(set);
+    kit.bake(icon);
+    g.traverse((o) => {
+      if (o instanceof T.Mesh) {
+        o.userData.careerIndex = i;
+        targets.push(o);
+      }
+    });
+    return { g, model, light, sway: 0, front: 0 };
   });
-  let reading: number | null = null, active: number | null = null, lastTime = 0;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let current: number | null = null,
+    active: number | null = null,
+    last = 0;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   return {
     targets,
-    obstacles: careerEntries.map(entry => ({ x: entry.x, z: entry.z, w: 2.15, d: 1.5 })),
-    anchors: careerEntries.map(entry => ({ index: entry.index, position: new THREE.Vector3(entry.x, 1.7, entry.z + .65) })),
-    setReading(index: number | null) { reading = index === null ? null : normalizeCareerIndex(index); },
-    focus(index: number) {
-      const entry = careerEntries[normalizeCareerIndex(index)];
-      return { focus: new THREE.Vector3(entry.x, 1.65, entry.z), camera: new THREE.Vector3(entry.x + 6.2, 6.0, entry.z + 12.1) };
+    obstacles: careerObstacles,
+    anchors: careerEntries.map((e) => ({
+      index: e.index,
+      position: new T.Vector3(e.x, 3.76, e.z),
+    })),
+    setReading: (i: number | null) => {
+      current = i === null ? null : normalizeCareerIndex(i);
     },
-    update(time: number, nearby: number | null) {
-      const dt = Math.min(.1, Math.max(0, time - lastTime)); lastTime = time; active = nearby;
-      cases.forEach((item, index) => {
-        const revealTarget = reading === null && index === active ? 1 : 0, openTarget = index === reading ? 1 : 0;
-        const alpha = reduced ? 1 : 1 - Math.exp(-8 * dt);
-        item.reveal += (revealTarget - item.reveal) * alpha; item.open += (openTarget - item.open) * alpha;
-        item.summary.visible = item.reveal > .015; item.summary.position.y = 1.15 + item.reveal * 2.4; item.summary.scale.setScalar(Math.max(.001, item.reveal));
-        item.lid.rotation.x = -1.22 * item.open;
-        item.artifacts.visible = item.open > .02; item.artifacts.position.y = .5 + item.open * 1.5; item.artifacts.scale.setScalar(Math.max(.001, item.open));
-        (item.glow.material as THREE.MeshBasicMaterial).opacity = Math.max(item.reveal, item.open) * .8;
-      });
+    focus: (i: number) => {
+      const e = careerEntries[normalizeCareerIndex(i)];
+      return {
+        focus: new T.Vector3(e.x, 1.8, e.z + 0.12),
+        camera: new T.Vector3(e.x + 0.56, 3.23, e.z + 10),
+      };
     },
-    state: () => ({ active, reading, open: cases.map(item => +item.open.toFixed(3)) }),
-    dispose() { geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose()); scene.remove(root); },
+    update: (t: number, near: number | null) => {
+      const dt = Math.min(0.1, Math.max(0, t - last));
+      last = t;
+      active = near;
+      for (const [i, d] of displays.entries()) {
+        const focused = i === current;
+        const live = focused || (current === null && near === i);
+        d.front = reduced ? Number(focused) : T.MathUtils.damp(d.front, Number(focused), 7, dt);
+        d.sway = reduced ? Number(live) : T.MathUtils.damp(d.sway, Number(live), 7, dt);
+        d.light.scale.x = 0.26 + 0.74 * d.sway;
+        d.model.position.y = 0.61 + 0.075 * d.sway;
+        d.model.rotation.y = reduced ? 0 : 0.045 + 0.19 * Math.sin(t * 1.05) * d.sway;
+        d.g.visible = current === null || Math.abs(i - current) <= 1;
+      }
+    },
+    state: () => ({
+      active,
+      reading: current,
+      open: displays.map((d) => +d.front.toFixed(3)),
+      style: "film-walk",
+    }),
+    dispose() {
+      kit.dispose();
+      scene.remove(root);
+    },
   };
 }

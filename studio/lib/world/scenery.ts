@@ -222,8 +222,8 @@ export function makeAtmosphere(
   materials.push(brake);
   for (const x of [-0.64, 0.64]) {
     const s = new THREE.Sprite(brake);
-    s.position.set(x, 0.04, 1.4);
-    s.scale.setScalar(0.86);
+    s.position.set(x, -0.22, 1.62);
+    s.scale.setScalar(0.57);
     car.add(s);
   }
   const count = 225;
@@ -274,6 +274,7 @@ export function makeAtmosphere(
     const { x, y, z } = car.position,
       yaw = car.rotation.y;
     delta.set(0, 0, -1).applyQuaternion(car.quaternion);
+    head.visible = shadow.visible = car.visible;
     shadow.position.set(x, 0.078, z);
     shadow.rotation.z = Math.atan2(-delta.x, -delta.z);
     shadowTex.opacity = Math.max(0.04, 0.85 - Math.max(0, y - 1) * 0.53);

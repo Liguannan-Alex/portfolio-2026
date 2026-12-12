@@ -1,0 +1,485 @@
+/* The 3D preview and the street share one WebGL context. Keep the turntable
+   frame in sync with the transparent part of the accessible dialog. */
+.profile-bio img {
+  flex: none;
+  width: clamp(112px, 12.4vw, 166px);
+  height: auto;
+  border-radius: 5px;
+  box-shadow: 0 3px 11px #342b1930;
+  object-fit: contain;
+}
+.drive-toolbar .garage-toggle {
+  gap: 8px;
+  font-weight: 650;
+  padding: 0 14px;
+}
+.garage-toggle kbd {
+  border: 1px solid #bec3af55;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.driving-world.is-garage {
+  --garage-rail: clamp(336px, 30vw, 445px);
+  --turntable-height: 100%;
+}
+.is-garage .world-frame {
+  right: var(--garage-rail);
+  height: var(--turntable-height);
+  bottom: auto;
+}
+body:has(.garage) [data-slot="dialog-overlay"] {
+  display: none !important;
+}
+.driving-world .garage {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) var(--garage-rail);
+  grid-template-rows: 100%;
+  gap: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  animation: none !important;
+  transform: none !important;
+  padding: 0 !important;
+  border: 0 !important;
+  outline: 0 !important;
+  overflow: hidden;
+  box-shadow: none !important;
+  color: var(--ink);
+}
+.garage button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.turntable {
+  position: relative;
+  color: #fff8e4;
+  user-select: none;
+  overflow: hidden;
+}
+.garage-caption {
+  position: absolute;
+  left: clamp(24px, 4vw, 78px);
+  top: max(5dvh, env(safe-area-inset-top));
+  pointer-events: none;
+}
+.garage-caption small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f0efe4;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: 0.09em;
+}
+.garage-caption i {
+  width: 10px;
+  height: 10px;
+  background: var(--accent-car);
+  border-radius: 50%;
+}
+.garage-caption strong {
+  font-size: clamp(40px, min(6vw, 10dvh), 90px);
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  display: block;
+  margin-top: 8px;
+  font-weight: 720;
+}
+.spin-area {
+  cursor: grab;
+  touch-action: none;
+  position: absolute;
+  inset: 0;
+}
+.spin-area:active {
+  cursor: grabbing;
+}
+.spin-controls {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(4.5dvh, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.spin-controls button,
+.garage-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #122a32aa;
+  border: 1px solid #fff5cf55;
+  border-radius: 50%;
+}
+.spin-controls span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  text-shadow: 0 1px 4px #102125;
+}
+.garage-loading {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 16px;
+}
+.garage-loading svg {
+  width: min(62vw, 48dvh);
+}
+.garage-options {
+  background: #fffaf0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(21px, 5dvh, 53px);
+  padding: max(26px, env(safe-area-inset-top))
+    max(clamp(22px, 2.25vw, 44px), env(safe-area-inset-right))
+    max(26px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+.garage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.garage-top span {
+  font:
+    650 11px Arial,
+    sans-serif;
+  letter-spacing: 0.14em;
+  color: #577579;
+}
+.garage-top h2 {
+  color: #18393e;
+  font-weight: 740;
+  font-size: clamp(23px, 2.2vw, 32px);
+  line-height: 1.25;
+  margin-top: 5px;
+}
+.garage-close {
+  background: #efe9da;
+  color: #21454b;
+}
+.vehicle-list {
+  display: grid;
+  gap: 12px;
+}
+.vehicle-option {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: clamp(9px, 1vw, 18px);
+  border: 1px solid #2039402b;
+  border-radius: 11px;
+  min-height: clamp(84px, 13dvh, 116px);
+  padding: 9px clamp(10px, 1.1vw, 18px);
+  background: #f7f2e6;
+}
+.vehicle-option > svg:first-child {
+  width: 38%;
+  max-width: 142px;
+  flex: none;
+}
+.vehicle-option span {
+  display: grid;
+  gap: 5px;
+}
+.vehicle-option strong {
+  font-size: clamp(18px, 1.53vw, 23px);
+  line-height: 1.2;
+  font-weight: 730;
+  letter-spacing: -0.025em;
+}
+.vehicle-option small {
+  color: #526c6e;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.vehicle-option i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  border: 1px solid #20444544;
+  border-radius: 50%;
+  flex: none;
+}
+.vehicle-option[aria-pressed="true"] {
+  color: #fff7e4;
+  background: #214850;
+  border-color: #163740;
+  box-shadow: 0 4px 16px #153b3f1f;
+}
+.vehicle-option[aria-pressed="true"] small {
+  color: #c5e6df;
+}
+.vehicle-option[aria-pressed="true"] i {
+  background: #f9d697;
+  color: #18383e;
+}
+.garage-bottom p {
+  font-size: 13px;
+  color: #486566;
+  text-align: center;
+  line-height: 1.6;
+  margin: 0 0 12px;
+}
+.take-wheel {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 650;
+  min-height: 54px;
+  background: #f2ca84;
+  color: #193d43;
+  border-radius: 9px;
+}
+@media (hover: hover) {
+  .take-wheel:hover {
+    background: #ffdc99;
+  }
+  .vehicle-option[aria-pressed="false"]:hover {
+    border-color: #68938a;
+    background: #f0ecdf;
+  }
+  .spin-controls button:hover {
+    background: #3d6267;
+  }
+  .garage-close:hover {
+    background: #ebe2cf;
+  }
+}
+@media (max-width: 820px) {
+  .drive-toolbar .garage-toggle {
+    padding: 0 10px;
+    gap: 4px;
+  }
+  .garage-toggle kbd {
+    display: none;
+  }
+  .drive-brand > div {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  .drive-toolbar .garage-toggle {
+    padding: 0 7px;
+  }
+  .drive-toolbar .map-toggle {
+    padding: 0 7px;
+  }
+  .drive-toolbar {
+    gap: 3px;
+  }
+  .drive-toolbar > button {
+    min-width: 38px;
+  }
+  .profile-bio img {
+    width: clamp(84px, 26vw, 118px);
+  }
+}
+@media (max-width: 374px) {
+  .drive-toolbar .garage-toggle svg {
+    display: none;
+  }
+  .drive-toolbar .map-toggle svg {
+    display: none;
+  }
+  .drive-toolbar > button {
+    min-width: 36px;
+  }
+}
+@media (max-height: 590px) and (min-aspect-ratio: 6/5) {
+  .driving-world.is-garage {
+    --garage-rail: clamp(247px, 38vw, 338px);
+  }
+  .garage-options {
+    padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom));
+    gap: clamp(5px, 2.5dvh, 15px);
+  }
+  .garage-top h2 {
+    font-size: 19px;
+    margin: 0;
+  }
+  .garage-top span,
+  .garage-bottom p {
+    display: none;
+  }
+  .garage-close {
+    width: 36px;
+    height: 36px;
+  }
+  .vehicle-list {
+    gap: 5px;
+  }
+  .vehicle-option {
+    padding: 4px 10px;
+    min-height: clamp(46px, 16dvh, 78px);
+    gap: 7px;
+  }
+  .vehicle-option span {
+    gap: 1px;
+  }
+  .vehicle-option strong {
+    font-size: 16px;
+  }
+  .vehicle-option small {
+    font-size: 11px;
+  }
+  .vehicle-option i {
+    width: 16px;
+    height: 16px;
+  }
+  .take-wheel {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .garage-caption {
+    top: 13px;
+    left: max(16px, env(safe-area-inset-left));
+  }
+  .garage-caption strong {
+    font-size: 27px;
+    margin-top: 3px;
+  }
+  .garage-caption small {
+    font-size: 11px;
+  }
+  .spin-controls {
+    bottom: max(5px, env(safe-area-inset-bottom));
+  }
+  .spin-controls button {
+    height: 36px;
+    width: 36px;
+  }
+  .spin-controls span {
+    font-size: 11px;
+  }
+}
+@media (max-aspect-ratio: 1/1), (max-width: 720px) and (max-aspect-ratio: 6/5) {
+  .driving-world.is-garage {
+    --garage-rail: 0px;
+    --turntable-height: clamp(41%, calc(100% - 365px), 55%);
+  }
+  .driving-world .garage {
+    grid-template-columns: 100%;
+    grid-template-rows: var(--turntable-height) minmax(0, 1fr);
+  }
+  .garage-options {
+    padding: 12px 17px max(13px, env(safe-area-inset-bottom));
+    gap: clamp(7px, 1.55dvh, 14px);
+    justify-content: flex-start;
+  }
+  .garage-top h2 {
+    font-size: 21px;
+    margin: 0;
+  }
+  .garage-top span {
+    display: none;
+  }
+  .garage-close {
+    width: 38px;
+    height: 38px;
+  }
+  .vehicle-list {
+    display: grid;
+    gap: 7px;
+    flex: 1;
+    min-height: 154px;
+    grid-template-rows: repeat(3, 1fr);
+  }
+  .vehicle-option {
+    min-height: 0;
+    gap: 14px;
+    padding: 3px 12px;
+  }
+  .vehicle-option span {
+    gap: 1px;
+  }
+  .vehicle-option strong {
+    font-size: 17px;
+  }
+  .vehicle-option small {
+    font-size: 12px;
+  }
+  .vehicle-option > svg:first-child {
+    width: 34%;
+    max-height: min(7dvh, 58px);
+  }
+  .garage-caption {
+    left: 22px;
+    top: max(18px, env(safe-area-inset-top));
+  }
+  .garage-caption small {
+    font-size: 12px;
+  }
+  .garage-caption strong {
+    font-size: clamp(25px, 4.5dvh, 51px);
+    margin-top: 3px;
+  }
+  .spin-controls {
+    bottom: 10px;
+  }
+  .spin-controls span {
+    font-size: 12px;
+  }
+  .spin-controls button {
+    width: 40px;
+    height: 40px;
+  }
+  .garage-bottom p {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .take-wheel {
+    min-height: 46px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 660px) and (max-aspect-ratio: 6/5) {
+  .driving-world.is-garage {
+    --turntable-height: 44%;
+  }
+  .garage-caption {
+    top: 9px;
+    left: 14px;
+  }
+  .garage-caption strong {
+    font-size: 23px;
+    margin: 0;
+  }
+  .garage-caption small {
+    font-size: 11px;
+  }
+  .spin-controls {
+    bottom: 3px;
+  }
+  .garage-bottom p {
+    display: none;
+  }
+  .spin-controls button {
+    width: 36px;
+    height: 36px;
+  }
+  .garage-options {
+    padding-block: 7px max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+}

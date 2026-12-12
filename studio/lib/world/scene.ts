@@ -1,10 +1,12 @@
 import * as THREE from "three";
+import { makeShowroom } from "./showroom";
+import { wheelRadius, type VehicleId } from "./vehicles";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { parking, closestStation, roadTo, type Station } from "./guide";
-import { locations, type Input, type Point } from "./driving";
+import { parking, closestStation, roadTo, destinations as locations, type Station } from "./guide";
+import { type Input, type Point } from "./driving";
 import { createVehiclePhysics, WHEEL_ANCHORS } from "./physics";
 import { carSightline } from "./scenery";
 import { makeEnvironment } from "./environment";
@@ -22,6 +24,8 @@ export type WorldHud = {
   careerLabels?: { index: number; x: number; y: number; visible: boolean }[];
 };
 export type WorldApi = {
+  selectVehicle: (id: VehicleId, preview: boolean) => void;
+  turnVehicle: (delta: number) => void;
   guide: (id: Station | null) => void;
   setIntro: (intro: boolean) => void;
   reset: () => void;
@@ -46,6 +50,7 @@ export async function createWorld(
   onHud: (hud: WorldHud) => void,
   onInteract: (id: string) => void,
   preferLow = false,
+  initialVehicle: VehicleId = "huracan",
 ): Promise<WorldApi> {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -67,12 +72,15 @@ export async function createWorld(
   const sun = new THREE.DirectionalLight("#ffe2a7", 2.58);
   sun.position.set(-30, 38, -10);
   sun.castShadow = true;
+  sun.position.set(-30, 38, -18);
+  sun.target.position.set(0, 0, -8);
+  scene.add(sun.target);
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
-    left: -42,
-    right: 42,
-    top: 42,
-    bottom: -42,
+    left: -56,
+    right: 56,
+    top: 51,
+    bottom: -51,
     near: 1,
     far: 110,
   });
@@ -84,7 +92,11 @@ export async function createWorld(
   const rim = new THREE.DirectionalLight("#a0d9ff", 0.62);
   rim.position.set(19, 8, 32);
   scene.add(rim);
-  const env = await makeEnvironment(scene, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const env = await makeEnvironment(
+    scene,
+    Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+    initialVehicle,
+  );
   const physics = await createVehiclePhysics(env.obstacles, undefined, env.groundPhysics);
   // Canvas antialiasing does not cover offscreen postprocessing targets.
   const target = new THREE.WebGLRenderTarget(1, 1, {
@@ -157,6 +169,8 @@ export async function createWorld(
     moonSky = new THREE.Color("#172342");
   const sky = scene.background as THREE.Color;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const showroom = makeShowroom(reducedMotion);
+  let garage = false;
   let touch: Input = { throttle: 0, steer: 0, brake: false };
   const keys = new Set<string>();
   let car = physics.read(),
@@ -225,6 +239,10 @@ export async function createWorld(
     brake: keys.has("KeyB") || keys.has("ControlLeft") || touch.brake,
   });
   function step(dt: number) {
+    if (garage) {
+      showroom.advance(dt);
+      return;
+    }
     time += dt;
     if (!paused) {
       let input = stateInput();
@@ -243,7 +261,7 @@ export async function createWorld(
         info = car.wheels[i];
       wheel.pivot.position.set(anchor.x, anchor.y - info.length, anchor.z);
       wheel.pivot.rotation.y = info.steering;
-      if (wheel.rolling) wheel.rolling.rotation.z -= (car.speed * dt) / 0.39;
+      wheel.rolling.rotation.x -= (car.speed * dt) / wheelRadius;
     });
     darkness = reducedMotion ? Number(night) : THREE.MathUtils.damp(darkness, Number(night), 4, dt);
     ambient.intensity = 1.33 - 0.57 * darkness;
@@ -265,11 +283,14 @@ export async function createWorld(
     );
     activeCareer = paused ? null : findNearbyCareer(car, activeCareer);
     env.career.update(time, activeCareer);
+    env.district.update(time);
+    const booth = env.district.focus(showcase);
+    env.car.visible = !booth && careerReading === null;
     const focus =
       careerReading !== null
         ? env.career.focus(careerReading)
         : showcase
-          ? env.screenGroups.get(showcase)
+          ? (booth ?? env.screenGroups.get(showcase))
           : null;
     if (focus) {
       look.copy(focus.focus);
@@ -277,9 +298,17 @@ export async function createWorld(
       const offset = desiredCam.clone().sub(look);
       const height =
         careerReading !== null
-          ? Math.max(5.6, 5.65 / camera.aspect)
-          : Math.max(8.45, 10.6 / camera.aspect);
-      const distance = careerReading !== null ? 9 : 12;
+          ? Math.max(4.51, 3.38 / camera.aspect)
+          : booth
+            ? Math.max(8.45, 13.8 / camera.aspect)
+            : Math.max(8.45, 10.6 / camera.aspect);
+      const distance = careerReading !== null ? 6.3 : booth ? 15 : 12;
+      // Clip the streetlamp nearest the reels, while keeping the plaza floor in the frame.
+      const near = careerReading !== null ? distance - 1.75 : booth ? 4 : 0.1;
+      if (camera.near !== near) {
+        camera.near = near;
+        camera.updateProjectionMatrix();
+      }
       const fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * distance)));
       if (camera.fov !== fov) {
         camera.fov = fov;
@@ -298,8 +327,11 @@ export async function createWorld(
       );
     } else {
       center.lerp(new THREE.Vector3(car.x, 0, car.z), 1 - Math.exp(-7 * dt));
+      const ipStop = nearby === "cards" || nearby === "toys";
       const parked =
-        (nearby === "coffee" ||
+        (ipStop ||
+          nearby === "career" ||
+          nearby === "coffee" ||
           nearby === "radar" ||
           nearby === "works" ||
           nearby === "learn" ||
@@ -309,13 +341,17 @@ export async function createWorld(
       stationFocus = reducedMotion
         ? Number(parked)
         : THREE.MathUtils.damp(stationFocus, Number(parked), parked ? 3 : 6, dt);
-      look.set(center.x + pan.x, 0.45 + 1.1 * stationFocus, center.z + pan.y - 3.35 * stationFocus);
+      look.set(
+        center.x + pan.x,
+        0.45 + (ipStop ? (camera.aspect < 0.8 ? 1.27 : 1.59) : 1.1) * stationFocus,
+        center.z + pan.y - (ipStop ? (camera.aspect < 0.8 ? 2.85 : 3.98) : 3.35) * stationFocus,
+      );
       const radius =
         zoom +
         3.55 * stationFocus +
         Math.min(Math.abs(car.speed) * 0.3, 3) +
-        (camera.aspect < 0.8 ? 10 : 0);
-      const theta = Math.PI / 4 - 0.41 * stationFocus,
+        (camera.aspect < 0.8 ? 10 + (ipStop ? 7 * stationFocus : 0) : 0);
+      const theta = Math.PI / 4 - (ipStop || nearby === "career" ? 0.57 : 0.41) * stationFocus,
         phi = Math.PI * 0.31;
       desiredCam.set(
         look.x + radius * Math.sin(phi) * Math.sin(theta),
@@ -323,7 +359,8 @@ export async function createWorld(
         look.z + radius * Math.sin(phi) * Math.cos(theta),
       );
     }
-    if (!focus && camera.fov !== 25) {
+    if (!focus && (camera.fov !== 25 || camera.near !== 0.1)) {
+      camera.near = 0.1;
       camera.fov = 25;
       camera.updateProjectionMatrix();
     }
@@ -337,10 +374,21 @@ export async function createWorld(
         audio.currentTime,
         0.1,
       );
-      osc.frequency.setTargetAtTime(42 + Math.abs(car.speed) * 6, audio.currentTime, 0.1);
+      const { id, voice } = env.vehicle.spec;
+      const tone = id === "huracan" ? "triangle" : "sine";
+      if (osc.type !== tone) osc.type = tone;
+      osc.frequency.setTargetAtTime(
+        voice[0] + Math.abs(car.speed) * voice[1],
+        audio.currentTime,
+        0.1,
+      );
     }
   }
   function render() {
+    if (garage) {
+      showroom.render(renderer, camera.aspect);
+      return;
+    }
     env.garden.detail(look, low);
     protectCar(camera, !paused && !intro);
     markRoad();
@@ -348,6 +396,7 @@ export async function createWorld(
     else composer.render();
   }
   function hud(now: number) {
+    if (garage) return;
     if (now - lastHud < 90 || (paused && now > wakeUntil)) return;
     lastHud = now;
     const rect = canvas.getBoundingClientRect();
@@ -418,7 +467,16 @@ export async function createWorld(
       last = now;
       return;
     }
-    const minInterval = paused && now > wakeUntil ? 125 : intro && !paused ? 32 : 0;
+    const minInterval =
+      garage && now > wakeUntil
+        ? reducedMotion
+          ? 200
+          : 32
+        : paused && now > wakeUntil
+          ? 125
+          : intro && !paused
+            ? 32
+            : 0;
     if (now - lastDraw < minInterval) return;
     lastDraw = now;
     accumulator += Math.min((now - last) / 1000, 0.1);
@@ -530,6 +588,10 @@ export async function createWorld(
         onInteract("career:" + node.userData.careerIndex);
         return;
       }
+      if (node.userData.ipStep) {
+        onInteract(node.userData.ipStep);
+        return;
+      }
       if (node.userData.station) {
         onInteract(node.userData.station);
         return;
@@ -553,7 +615,14 @@ export async function createWorld(
   canvas.addEventListener("wheel", wheel, { passive: false });
   window.render_game_to_text = () =>
     JSON.stringify({
-      mode: paused ? "reading" : intro ? "intro" : "exploring",
+      vehicle: {
+        id: env.vehicle.spec.id,
+        preview: garage,
+        yaw: garage ? showroom.angle() : undefined,
+        lights: night,
+        rolling: env.wheels[0].rolling.rotation.x,
+      },
+      mode: garage ? "garage" : paused ? "reading" : intro ? "intro" : "exploring",
       route: location.hash,
       garden: env.garden.stats(),
       guide: targetId,
@@ -601,6 +670,30 @@ export async function createWorld(
   render();
   frame = requestAnimationFrame(tick);
   return {
+    selectVehicle: (id, preview) => {
+      if (garage === preview && id === env.vehicle.spec.id) return;
+      if (preview && !garage) showroom.reset();
+      showroom.clear();
+      env.selectVehicle(id);
+      garage = preview;
+      if (garage) {
+        if (gain && audio) gain.gain.setTargetAtTime(0, audio.currentTime, 0.025);
+        env.vehicle.lights(false, false);
+        showroom.display(env.vehicle);
+      } else {
+        step(1 / 60);
+        camera.position.copy(desiredCam);
+        camera.lookAt(look);
+      }
+      wakeUntil = performance.now() + 700;
+      resize();
+    },
+    turnVehicle: (delta) => {
+      if (garage) {
+        showroom.turn(delta);
+        wakeUntil = performance.now() + 220;
+      }
+    },
     guide: (id) => {
       targetId = id;
     },
@@ -643,6 +736,7 @@ export async function createWorld(
         env.career.setReading(null);
       }
       showcase = id;
+      env.district.select(id, projectId);
       if (id && projectId) void env.setPreview(id, projectId);
     },
     setCareer: (index) => {
@@ -681,6 +775,7 @@ export async function createWorld(
       routeMarks.material.dispose();
       routeMarks.geometry.dispose();
       routeMarks.dispose();
+      showroom.dispose();
       env.dispose();
       bloom.dispose();
       composer.passes.at(-1)?.dispose();

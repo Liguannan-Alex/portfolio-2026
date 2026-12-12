@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { locations } from "../lib/world/driving.ts";
+import { exhibits, ipObstacles } from "../lib/world/merchandise.ts";
 import { content } from "../lib/world/content.ts";
-import { careerEntries, findNearbyCareer } from "../lib/world/career.ts";
+import { careerEntries, careerObstacles, findNearbyCareer } from "../lib/world/career.ts";
 import {
   closestStation,
+  destinations,
   destination,
   direction,
   featureStories,
@@ -65,7 +67,7 @@ test("resume is scoped to the correct station and ignores stale or corrupt entri
 test("the display map and road guide share all connections", () => {
   const origin = { x: 0, z: 7 };
   const stop = (id) =>
-    id === "about" ? origin : id === "career" ? parking(id) : locations.find((p) => p.id === id);
+    id === "about" ? origin : id === "career" ? parking(id) : destinations.find((p) => p.id === id);
   const xy = (p) => [p.x, p.z].join(",");
   const roads = new Set();
   for (const line of paths)
@@ -73,8 +75,8 @@ test("the display map and road guide share all connections", () => {
       roads.add(line[i - 1] + "|" + line[i]);
       roads.add(line[i] + "|" + line[i - 1]);
     }
-  for (const from of locations)
-    for (const to of locations) {
+  for (const from of destinations)
+    for (const to of destinations) {
       const route = roadTo(stop(from.id), to.id);
       assert.equal(xy(route.at(-1)), xy(stop(to.id)));
       assert.ok(Number.isFinite(direction(route).degrees));
@@ -102,10 +104,11 @@ import { worldObstacles } from "../lib/world/driving.ts";
 test("every paved centerline and parking point clears scenery with a turning margin", () => {
   const obstacles = [
     ...worldObstacles,
+    ...ipObstacles,
     ...treeObstacles,
     ...lampObstacles,
     ...props,
-    ...careerEntries.map((e) => ({ x: e.x, z: e.z, w: 2.15, d: 1.5 })),
+    ...careerObstacles,
   ];
   // A 0.72 x 1.30 half-extent car sweeps a 1.49 radius, plus .06 for sampling.
   const conflicts = [];
@@ -128,9 +131,24 @@ test("every paved centerline and parking point clears scenery with a turning mar
   for (const road of paths)
     for (let i = 1; i < road.length; i++)
       check(road[i - 1], road[i], road[i - 1] + " to " + road[i]);
-  for (const { id } of locations) {
+  for (const { id } of destinations) {
     const { x, z } = parking(id);
     check([x, z], [x, z], id);
   }
   assert.equal(conflicts.length, 0, JSON.stringify(conflicts));
+});
+test("the northern exhibits have stable direct links without adding main stops", () => {
+  assert.equal(destinations.length, 9);
+  assert.equal(stationAt(routeFromHash("#/timeline")), "career");
+  for (const { id } of exhibits) {
+    const url = "ip/" + id;
+    assert.equal(routeFromHash("#/" + url), url);
+    assert.equal(destination(id), url);
+    assert.equal(stationAt(url), "works");
+    assert.equal(closestStation(parking(id), null), id);
+    assert.equal(destination("works", { works: url }), destination("works"));
+  }
+  assert.equal(new Set(destinations.map(({ id }) => stationAt(destination(id)))).size, 7);
+  for (const path of ["#/ip", "#/ip/other", "#/ip/cards/extra", "#/cards", "#/timeline/1"])
+    assert.equal(routeFromHash(path), undefined);
 });

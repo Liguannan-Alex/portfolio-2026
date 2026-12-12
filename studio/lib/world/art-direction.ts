@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { paths } from "./guide";
-import { locations } from "./driving";
+import { destinations as locations } from "./guide";
 import { trees, lampPosts } from "./layout";
 import { isCareerGround } from "./career";
 import { type Plant, seeded, verge } from "./planting";
@@ -13,11 +13,12 @@ export function courtyard(geo: THREE.BufferGeometry, plants: Plant[]) {
     return seed / 4294967296;
   };
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 3072;
+  canvas.width = 3072;
+  canvas.height = 3584;
   const c = canvas.getContext("2d")!;
   const ratio = canvas.width / 84;
   c.scale(ratio, ratio);
-  c.translate(42, 42);
+  c.translate(42, 57);
   const disc = (x: number, y: number, r: number, t: string) => {
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
@@ -38,7 +39,7 @@ export function courtyard(geo: THREE.BufferGeometry, plants: Plant[]) {
     c.restore();
   };
   c.fillStyle = "#659661";
-  c.fillRect(-42, -42, 84, 84);
+  c.fillRect(-42, -57, 84, 98);
   for (let i = 0; i < 500; i++)
     pool(
       random() * 84 - 42,
@@ -66,6 +67,15 @@ export function courtyard(geo: THREE.BufferGeometry, plants: Plant[]) {
     );
     c.fill();
   }
+  for (let i = 0; i < 78; i++)
+    pool(
+      scatter() * 52 - 26,
+      -36 - scatter() * 19,
+      scatter() * 6 + 1,
+      scatter() * 4 + 1,
+      i % 3 ? "#c6cb58" : "#115b54",
+      0.39,
+    );
   const stroke = (width: number, t: string) => {
     c.lineWidth = width;
     c.strokeStyle = t;
@@ -215,7 +225,7 @@ export function courtyard(geo: THREE.BufferGeometry, plants: Plant[]) {
   }
   const p = geo.attributes.position,
     uv = geo.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 84 + 0.5, 0.5 - p.getZ(i) / 84);
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 84 + 0.5, 0.5 - (p.getZ(i) + 8) / 98);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

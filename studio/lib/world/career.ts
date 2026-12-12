@@ -6,6 +6,7 @@ const stories = new Map(careerStories.map(story => [story.id, story]));
 export const careerEntries = content.career.map((entry, index) => ({
   ...entry, ...stories.get(entry.id)!, index, x: 3 + index * 2.8, z: -18.5,
 }));
+export const careerObstacles = careerEntries.map(({ x, z }) => ({ x, z, w: 2.51, d: 1.58 }));
 export function normalizeCareerIndex(index: number): number {
   if (!Number.isFinite(index)) return 0;
   return ((Math.trunc(index) % careerEntries.length) + careerEntries.length) % careerEntries.length;

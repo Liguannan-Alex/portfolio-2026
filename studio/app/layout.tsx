@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import './driving-world.css';
 import './look.css';
+import './garage.css';
 export const metadata: Metadata = {
   metadataBase: new URL('https://piguannan.com/'),
   alternates: { canonical: '/' },
